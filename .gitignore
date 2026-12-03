@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+*.xcuserstate
+*.p12
+*.p8
+.mlx/
+__pycache__/
+*.dmg
+Tests/python/__pycache__/
