@@ -1,0 +1,177 @@
+import SwiftUI
+
+enum Pane: String, CaseIterable, Identifiable, Hashable {
+    case overview, tri, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .overview: "Visão geral"
+        case .tri: "Tri · Assistente"
+        case .checkup: "Check-up"
+        case .startup: "Itens de início"
+        case .spaceCheck: "Raio-X de espaço"
+        case .cpu: "CPU"
+        case .temperature: "Temperatura"
+        case .gpu: "GPU"
+        case .memory: "Memória"
+        case .battery: "Bateria"
+        case .processes: "Processos"
+        case .windows: "Apps abertos"
+        case .ports: "Rede"
+        case .docker: "Docker"
+        case .cleanup: "Limpeza"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: "gauge.with.dots.needle.67percent"
+        case .tri: "triangle"
+        case .checkup: "stethoscope"
+        case .startup: "power"
+        case .spaceCheck: "viewfinder"
+        case .cpu: "cpu"
+        case .temperature: "thermometer.medium"
+        case .gpu: "cube.transparent"
+        case .memory: "memorychip"
+        case .battery: "battery.100percent"
+        case .processes: "list.bullet.rectangle"
+        case .windows: "macwindow.on.rectangle"
+        case .ports: "network"
+        case .docker: "shippingbox"
+        case .cleanup: "sparkles"
+        }
+    }
+
+    var accent: Accent {
+        switch self {
+        case .overview, .spaceCheck, .tri, .checkup: .overview
+        case .cpu: .cpu
+        case .temperature: .gpu
+        case .gpu: .gpu
+        case .memory: .memory
+        case .battery: .disk
+        case .processes, .windows, .startup: .processes
+        case .ports: .ports
+        case .docker: .docker
+        case .cleanup: .cleanup
+        }
+    }
+}
+
+struct ContentView: View {
+    @Environment(SystemMonitor.self) private var system
+    @Environment(PortStore.self) private var ports
+    @Environment(ProcessStore.self) private var processes
+    @Environment(PulsoNavigation.self) private var navigation
+    @SceneStorage("section") private var selection: Pane = .overview
+    /// Fixed screen for off-screen captures (`--capturar`).
+    var capturePane: Pane?
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: Binding<Pane?>(get: { capturePane ?? selection }, set: { if let value = $0 { selection = value } })) {
+                SwiftUI.Section("Começar") {
+                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup]) { row($0) }
+                }
+                SwiftUI.Section("Seu Mac") {
+                    ForEach([Pane.battery, .windows, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
+                }
+                SwiftUI.Section("Desenvolvimento") {
+                    ForEach([Pane.ports, .docker]) { row($0) }
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 176, ideal: 197, max: 235)
+            .safeAreaInset(edge: .bottom) { sidebarFooter }
+        } detail: {
+            detail
+                .navigationTitle((capturePane ?? selection).title)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        SettingsLink { Label("Ajustes", systemImage: "gearshape") }
+                            .help("Ajustes do Cortex")
+                    }
+                }
+        }
+        .onChange(of: navigation.requestedPane, initial: true) { _, pane in
+            if let pane {
+                selection = pane
+                navigation.requestedPane = nil
+            }
+        }
+        .alert("Não deu certo", isPresented: Binding(get: { processes.lastError != nil }, set: { if !$0 { processes.lastError = nil } })) {
+            Button("OK") { processes.lastError = nil }
+        } message: {
+            Text(processes.lastError ?? "")
+        }
+    }
+
+    private func row(_ section: Pane) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: section.symbol)
+                .frame(width: 17)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(section.title)
+            Spacer()
+            if let badge = badge(for: section) {
+                Text(badge)
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .tag(section)
+    }
+
+    private func badge(for section: Pane) -> String? {
+        switch section {
+        case .battery: system.battery?.charge.map { Fmt.percent($0) }
+        case .checkup: CheckupStore.shared.lastRun == nil ? nil : "\(CheckupStore.shared.score)"
+        case .ports: ports.listening.isEmpty ? nil : "\(ports.listening.count)"
+        default: nil
+        }
+    }
+
+    private var sidebarFooter: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            HStack(spacing: 8) {
+                Image(systemName: "internaldrive").foregroundStyle(Accent.disk.gradient)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(Fmt.disk(system.disk.free)) livres")
+                        .font(.caption.weight(.semibold))
+                    ProgressView(value: system.disk.usedPercent, total: 100)
+                        .tint(Color.load(system.disk.usedPercent))
+                        .controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+            .help("Disco: \(Fmt.disk(system.disk.used)) usados de \(Fmt.disk(system.disk.total))")
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch capturePane ?? selection {
+        case .overview: OverviewView(selection: $selection)
+        case .tri: TriView(selection: $selection)
+        case .checkup: CheckupView(selection: $selection)
+        case .startup: StartupItemsView()
+        case .spaceCheck: SpaceCheckView(selection: $selection)
+        case .cpu: CPUView()
+        case .temperature: TemperatureView(selection: $selection)
+        case .gpu: GPUView()
+        case .memory: MemoryView()
+        case .battery: BatteryView()
+        case .processes: ProcessesView()
+        case .windows: WindowsView()
+        case .ports: PortsView()
+        case .docker: DockerView()
+        case .cleanup: CleanupView()
+        }
+    }
+}
