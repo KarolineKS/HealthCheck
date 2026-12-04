@@ -27,3 +27,18 @@ final class GlossaryTests: XCTestCase {
         }
     }
 }
+
+final class FeedbackAndHelpTests: XCTestCase {
+    func testFeedbackLinkCarriesVersionAndTemplate() throws {
+        let url = try XCTUnwrap(Feedback.url(version: "0.11.0", system: "26.2", model: "Mac15,6"))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let body = items.first { $0.name == "body" }?.value ?? ""
+        XCTAssertTrue(body.contains("HealthCheck 0.11.0 · macOS 26.2 · Mac15,6"))
+        XCTAssertTrue(body.contains("O que aconteceu?"))
+        XCTAssertEqual(items.first { $0.name == "labels" }?.value, "feedback")
+    }
+
+    func testEveryScreenExplainsItself() {
+        for pane in Pane.allCases { XCTAssertFalse(pane.purpose.isEmpty, pane.rawValue) }
+    }
+}

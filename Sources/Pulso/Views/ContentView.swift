@@ -74,6 +74,7 @@ struct ContentView: View {
     @Environment(ProcessStore.self) private var processes
     @Environment(PulsoNavigation.self) private var navigation
     @SceneStorage("section") private var selection: Pane = .overview
+    @AppStorage("welcomeSeen") private var welcomeSeen = false
     /// Fixed screen for off-screen captures (`--capturar`).
     var capturePane: Pane?
 
@@ -98,6 +99,12 @@ struct ContentView: View {
                 .navigationTitle((capturePane ?? selection).title)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
+                        if let url = Feedback.url() {
+                            Link(destination: url) { Label("Enviar feedback", systemImage: "bubble.left.and.text.bubble.right") }
+                                .help("Conta o que achou, o que faltou ou o que deu errado. Ajuda muito nesta fase de testes.")
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         SettingsLink { Label("Ajustes", systemImage: "gearshape") }
                             .help("Ajustes do HealthCheck")
                     }
@@ -108,6 +115,9 @@ struct ContentView: View {
                 selection = pane
                 navigation.requestedPane = nil
             }
+        }
+        .sheet(isPresented: Binding(get: { !welcomeSeen && capturePane == nil }, set: { if !$0 { welcomeSeen = true } })) {
+            WelcomeView(selection: $selection)
         }
         .alert("Não deu certo", isPresented: Binding(get: { processes.lastError != nil }, set: { if !$0 { processes.lastError = nil } })) {
             Button("OK") { processes.lastError = nil }
@@ -131,6 +141,8 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .help(section.purpose)
+        .accessibilityHint(section.purpose)
         .tag(section)
     }
 
