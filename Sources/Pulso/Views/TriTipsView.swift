@@ -62,6 +62,9 @@ struct TriTipsView: View {
                     .padding(.vertical, 3)
                 }
             }
+
+            section("Conectar", detail: "Para quem usa outros assistentes de IA.")
+            AgentConnectCard()
         }
     }
 
