@@ -26,6 +26,8 @@ struct SpaceCheckView: View {
     @State private var dockerAllocated: Int64?
     @State private var hasReadDockerDisk = false
     @State private var targetGB = ""
+    @State private var bootUsage: BootDiskUsage?
+    @State private var bootLoaded = false
 
     private var disk: DiskSnapshot { system.disk }
     private var checkpoint: SpaceCheckpoint? { try? JSONDecoder().decode(SpaceCheckpoint.self, from: storedCheckpoint) }
@@ -42,12 +44,17 @@ struct SpaceCheckView: View {
         } content: {
             leadCard
             taskGoalCard
+            BootDiskMapView(usage: bootUsage, loaded: bootLoaded)
             HiddenSpaceCard(selection: $selection)
             StorageMapView()
             evidence
             checkpointCard
         }
         .task { await refresh() }
+        .task {
+            bootUsage = await Task.detached { BootDiskUsage.read() }.value
+            bootLoaded = true
+        }
     }
 
     private var taskGoalCard: some View {
