@@ -28,6 +28,7 @@ struct CleanupView: View {
             } content: {
                 diskCard
                 PhotoDuplicatesView()
+                AppCacheView()
                 if let message = store.message {
                     Banner(text: message) { store.message = nil }
                 }
