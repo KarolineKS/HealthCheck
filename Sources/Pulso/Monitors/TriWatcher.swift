@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Tri keeps an eye on the Mac while Cortex is open (even only in the menu bar) and sends a notification when
+/// Tri keeps an eye on the Mac while Checkup is open (even only in the menu bar) and sends a notification when
 /// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Tri on that problem.
 @Observable @MainActor
 final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {

@@ -117,7 +117,7 @@ enum TriFacts {
         if !alerts.isEmpty {
             facts["avisos_que_o_tri_mandou"] = alerts.map { "\($0.date.formatted(date: .omitted, time: .shortened)): \($0.title) — \($0.body)" }
         }
-        facts["conclusoes_do_cortex"] = prioritized(conclusions(system: system, processes: processes, docker: docker, sleep: checkup.sleep,
+        facts["conclusoes_do_checkup"] = prioritized(conclusions(system: system, processes: processes, docker: docker, sleep: checkup.sleep,
                                                    startup: checkup.startup))
         return facts
     }
@@ -274,7 +274,7 @@ enum TriFacts {
             }
             out.append(line + ".")
         }
-        return out.isEmpty ? ["Histórico ainda curto (o Cortex guarda um ponto por minuto enquanto aberto)."] : out
+        return out.isEmpty ? ["Histórico ainda curto (o Checkup guarda um ponto por minuto enquanto aberto)."] : out
     }
 
     /// Per-app totals (helpers summed), which is what people mean by "o Chrome".

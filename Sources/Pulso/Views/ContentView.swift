@@ -94,7 +94,7 @@ struct ContentView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         SettingsLink { Label("Ajustes", systemImage: "gearshape") }
-                            .help("Ajustes do Cortex")
+                            .help("Ajustes do Checkup")
                     }
                 }
         }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `Cortex --capturar <pasta> [tela ...]`: draws each screen in an off-screen window and saves a PNG.
+/// `Checkup --capturar <pasta> [tela ...]`: draws each screen in an off-screen window and saves a PNG.
 /// Used to review the interface without Screen Recording permission.
 @MainActor
 enum CaptureCLI {

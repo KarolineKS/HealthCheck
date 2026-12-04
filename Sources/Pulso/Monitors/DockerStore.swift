@@ -570,7 +570,7 @@ final class DockerStore {
         await run(["start"] + ids, label: "Iniciar \(project.name)")
     }
 
-    /// Use the recorded local Compose files rather than searching Cortex's working directory.
+    /// Use the recorded local Compose files rather than searching Checkup's working directory.
     func down(project: DockerProject) async {
         guard project.canDown, let folder = project.workingDirectory else { return }
         let files = project.composeFiles.flatMap { ["--file", $0] }

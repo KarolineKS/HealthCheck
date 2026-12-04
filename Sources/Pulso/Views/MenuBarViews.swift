@@ -63,7 +63,7 @@ struct MenuBarPanel: View {
             HStack(spacing: 9) {
                 IconBadge(symbol: "waveform.path.ecg", accent: .overview, size: 29)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Cortex").font(.headline)
+                    Text("Checkup").font(.headline)
                     Text(system.machine.chip).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -100,7 +100,7 @@ struct MenuBarPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Abre a seção Rede no Cortex")
+            .accessibilityHint("Abre a seção Rede no Checkup")
 
             Divider()
 
@@ -124,7 +124,7 @@ struct MenuBarPanel: View {
                 .buttonStyle(.plain)
             }
             HStack(spacing: 12) {
-                Button("Abrir o Cortex") { navigate(.overview) }
+                Button("Abrir o Checkup") { navigate(.overview) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 Spacer()
@@ -139,8 +139,8 @@ struct MenuBarPanel: View {
                     .accessibilityLabel("Ajustes")
                 Button { NSApp.terminate(nil) } label: { Label("Sair", systemImage: "power") }
                     .buttonStyle(.bordered).controlSize(.small)
-                    .help("Sair do Cortex")
-                    .accessibilityLabel("Sair do Cortex")
+                    .help("Sair do Checkup")
+                    .accessibilityLabel("Sair do Checkup")
             }
         }
         .padding(15)
@@ -223,7 +223,7 @@ struct MenuBarPanel: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .accessibilityHint("Abre esta seção no Cortex")
+        .accessibilityHint("Abre esta seção no Checkup")
     }
 }
 
@@ -245,7 +245,7 @@ struct SettingsView: View {
                             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                             loginError = nil
                         } catch {
-                            loginError = "Funciona quando o Cortex está em /Applications. (\(error.localizedDescription))"
+                            loginError = "Funciona quando o Checkup está em /Applications. (\(error.localizedDescription))"
                             launchAtLogin = SMAppService.mainApp.status == .enabled
                         }
                     }
@@ -253,8 +253,8 @@ struct SettingsView: View {
                     Text(loginError).font(.caption).foregroundStyle(.orange)
                 }
                 Toggle("Mostrar na barra de menus", isOn: $showMenuBarExtra)
-                Text(showMenuBarExtra ? "Fechar a janela deixa o Cortex só na barra de menus, vigiando. Para sair de vez: ⌘Q ou o botão ⏻ no menu."
-                                      : "Fechar a janela encerra o Cortex.")
+                Text(showMenuBarExtra ? "Fechar a janela deixa o Checkup só na barra de menus, vigiando. Para sair de vez: ⌘Q ou o botão ⏻ no menu."
+                                      : "Fechar a janela encerra o Checkup.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Na barra de menus", selection: $menuBarShowsCPU) {
                     Text("Só o ícone").tag(false)
@@ -270,7 +270,7 @@ struct SettingsView: View {
                     .disabled(!triAlerts)
             }
             SwiftUI.Section("Widget de mesa") {
-                Toggle("Mostrar o Cortex na mesa", isOn: Binding(get: { DesktopWidget.shared.isShown },
+                Toggle("Mostrar o Checkup na mesa", isOn: Binding(get: { DesktopWidget.shared.isShown },
                                                                set: { DesktopWidget.shared.set($0, system: system) }))
                 Text("Um painel pequeno fixo na mesa (atrás das janelas), com CPU, memória, disco e bateria. Arraste para posicionar.")
                     .font(.caption).foregroundStyle(.secondary)
