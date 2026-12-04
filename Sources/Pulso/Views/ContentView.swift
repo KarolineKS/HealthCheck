@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case overview, tri, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
+    case overview, tri, tips, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview: "Visão geral"
         case .tri: "Tri · Assistente"
+        case .tips: "Dicas"
         case .checkup: "Check-up"
         case .startup: "Itens de início"
         case .spaceCheck: "Raio-X de espaço"
@@ -29,6 +30,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
         case .tri: "triangle"
+        case .tips: "lightbulb"
         case .checkup: "stethoscope"
         case .startup: "power"
         case .spaceCheck: "viewfinder"
@@ -47,7 +49,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
 
     var accent: Accent {
         switch self {
-        case .overview, .spaceCheck, .tri, .checkup: .overview
+        case .overview, .spaceCheck, .tri, .tips, .checkup: .overview
         case .cpu: .cpu
         case .temperature: .gpu
         case .gpu: .gpu
@@ -74,7 +76,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: Binding<Pane?>(get: { capturePane ?? selection }, set: { if let value = $0 { selection = value } })) {
                 SwiftUI.Section("Começar") {
-                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup]) { row($0) }
+                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips]) { row($0) }
                 }
                 SwiftUI.Section("Seu Mac") {
                     ForEach([Pane.battery, .windows, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
@@ -159,6 +161,7 @@ struct ContentView: View {
         switch capturePane ?? selection {
         case .overview: OverviewView(selection: $selection)
         case .tri: TriView(selection: $selection)
+        case .tips: TriTipsView(selection: $selection)
         case .checkup: CheckupView(selection: $selection)
         case .startup: StartupItemsView()
         case .spaceCheck: SpaceCheckView(selection: $selection)
