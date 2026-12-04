@@ -60,6 +60,7 @@ struct PulsoApp: App {
     init() {
         if CommandLine.arguments.contains("--diagnostico") { DiagnosticsCLI.run() }
         if CommandLine.arguments.contains("--testar-aviso") { NotificationProbe.run() }
+        if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
     }
 
     var body: some Scene {
