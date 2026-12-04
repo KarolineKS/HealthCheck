@@ -51,7 +51,7 @@ struct Vitals {
             }
         }
         v.thermal = ProcessInfo.processInfo.thermalState
-        v.chipTemp = SMC.hottestCPU()
+        v.chipTemp = CPUTemperatureReader.read(modelIdentifier: "", sampledAt: 0)?.hottest
         return v
     }
 
@@ -123,38 +123,6 @@ extension Color {
 
 func gb(_ bytes: Double) -> String {
     bytes >= 100e9 ? String(format: "%.0f GB", bytes / 1e9) : String(format: "%.1f GB", bytes / 1e9).replacingOccurrences(of: ".", with: ",")
-}
-
-/// Minimal read-only AppleSMC reader (same protocol as the app). Returns nil when the sandbox or the model doesn't allow it.
-enum SMC {
-    static func hottestCPU() -> Double? {
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
-        guard service != 0 else { return nil }
-        defer { IOObjectRelease(service) }
-        var conn: io_connect_t = 0
-        guard IOServiceOpen(service, mach_task_self_, 0, &conn) == KERN_SUCCESS else { return nil }
-        defer { IOServiceClose(conn) }
-        let keys = ["Tp05", "Tp0D", "Tp0L", "Tp0V", "Tp0b", "Tp0h", "Tp0n", "Tp1F", "Tp1R", "Te05", "Te0P", "Te0S", "Tg0D", "Tg0L"]
-        return keys.compactMap { read($0, conn) }.max()
-    }
-
-    private static func read(_ name: String, _ conn: io_connect_t) -> Double? {
-        let key = name.utf8.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-        func call(_ cmd: UInt8, _ size: UInt8) -> [UInt8]? {
-            var input = [UInt8](repeating: 0, count: 80); var output = input
-            for i in 0..<4 { input[i] = UInt8(truncatingIfNeeded: key >> (i * 8)) }
-            input[28] = size; input[42] = cmd
-            var outSize = 80
-            let r = input.withUnsafeBytes { a in output.withUnsafeMutableBytes { b in
-                IOConnectCallStructMethod(conn, 2, a.baseAddress, a.count, b.baseAddress, &outSize) } }
-            return r == KERN_SUCCESS && output[40] == 0 ? output : nil
-        }
-        guard let info = call(9, 0), info[28] == 4, info[32] == 0x20, info[33] == 0x74, // "flt "
-              let v = call(5, 4) else { return nil }
-        let bits = UInt32(v[48]) | UInt32(v[49]) << 8 | UInt32(v[50]) << 16 | UInt32(v[51]) << 24
-        let value = Double(Float(bitPattern: bits))
-        return value.isFinite && (15...120).contains(value) && value != 40 ? value : nil
-    }
 }
 
 struct PulsoWidgetView: View {

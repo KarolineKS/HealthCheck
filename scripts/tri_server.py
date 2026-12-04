@@ -18,8 +18,21 @@ import threading
 import unicodedata
 from pathlib import Path
 
-MODELS = [m for m in [os.environ.get("TRI_MODEL"), "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-                     "mlx-community/Qwen3-1.7B-4bit"] if m]
+def _ram_gb():
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
+    except (ValueError, OSError):
+        return 16.0
+
+
+def model_order(ram_gb, chosen=None):
+    """4B fits comfortably from 16 GB up; on 8 GB Macs (M1/M2 base) the 1.7B model leaves room for the user's apps."""
+    small, large = "mlx-community/Qwen3-1.7B-4bit", "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+    order = [small, large] if ram_gb <= 12 else [large, small]
+    return [m for m in [chosen, *order] if m]
+
+
+MODELS = model_order(_ram_gb(), os.environ.get("TRI_MODEL"))
 GREETING = re.compile(r"^\W*(oi+|ol[aá]|e a[ií]|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom|valeu|obrigad[ao]|brigad[ao]|tchau|hey|hello)\b", re.I)
 PANES = {
     "temperature": "Temperatura",
