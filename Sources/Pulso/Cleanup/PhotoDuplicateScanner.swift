@@ -26,7 +26,7 @@ enum PhotoDuplicateScanner {
         var errorDescription: String? {
             switch self {
             case .unsupportedFolder: "Escolha uma pasta normal. A fototeca do app Fotos e outros pacotes ficam fora da análise."
-            case .unavailableFolder: "O Cortex não conseguiu ler a pasta escolhida."
+            case .unavailableFolder: "O Checkup não conseguiu ler a pasta escolhida."
             }
         }
     }

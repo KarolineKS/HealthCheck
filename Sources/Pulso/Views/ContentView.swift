@@ -8,9 +8,9 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .overview: "Visão geral"
-        case .tri: "Tri · Assistente"
+        case .tri: "Doc · Assistente"
         case .tips: "Dicas"
-        case .checkup: "Check-up"
+        case .checkup: "Diagnóstico"
         case .startup: "Itens de início"
         case .spaceCheck: "Raio-X de espaço"
         case .cpu: "CPU"
@@ -29,9 +29,9 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
-        case .tri: "triangle"
+        case .tri: "stethoscope"
         case .tips: "lightbulb"
-        case .checkup: "stethoscope"
+        case .checkup: "heart.text.square"
         case .startup: "power"
         case .spaceCheck: "viewfinder"
         case .cpu: "cpu"
@@ -94,7 +94,7 @@ struct ContentView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         SettingsLink { Label("Ajustes", systemImage: "gearshape") }
-                            .help("Ajustes do Cortex")
+                            .help("Ajustes do Checkup")
                     }
                 }
         }

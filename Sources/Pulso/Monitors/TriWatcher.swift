@@ -3,8 +3,8 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Tri keeps an eye on the Mac while Cortex is open (even only in the menu bar) and sends a notification when
-/// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Tri on that problem.
+/// Doc keeps an eye on the Mac while Checkup is open (even only in the menu bar) and sends a notification when
+/// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Doc on that problem.
 @Observable @MainActor
 final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
     static let shared = TriWatcher()
@@ -40,7 +40,7 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// A condition must hold for `times` checks in a row (one per minute) before Tri says anything.
+    /// A condition must hold for `times` checks in a row (one per minute) before Doc says anything.
     private func sustained(_ kind: String, _ condition: Bool, times: Int) -> Bool {
         strikes[kind] = condition ? (strikes[kind] ?? 0) + 1 : 0
         return (strikes[kind] ?? 0) >= times
@@ -111,7 +111,7 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
         recent = Array(recent.prefix(8))
 
         let content = UNMutableNotificationContent()
-        content.title = "Tri: " + title
+        content.title = "Doc: " + title
         content.body = body
         content.userInfo = ["question": question]
         content.sound = .default

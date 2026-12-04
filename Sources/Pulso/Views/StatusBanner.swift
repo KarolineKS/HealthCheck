@@ -24,7 +24,7 @@ struct StatusBanner: View {
         if store.findings.isEmpty { return ("Examinando teu Mac…", "Leva alguns segundos: disco, memória, bateria, sono, itens de início e Docker.") }
         let critical = problems.filter { $0.level == .critical }.count
         switch (critical, problems.count) {
-        case (_, 0): return ("Teu Mac está em ordem", "Nada pedindo atenção agora. O Tri continua de olho e te avisa se algo mudar.")
+        case (_, 0): return ("Teu Mac está em ordem", "Nada pedindo atenção agora. O Doc continua de olho e te avisa se algo mudar.")
         case (0, 1): return ("Um ponto de atenção", "O resto está em ordem.")
         case (0, let n): return ("\(n) pontos de atenção", "Nada urgente, mas vale resolver quando puder.")
         case (1, _): return ("Uma coisa precisa de ti agora", problems.count == 2 ? "E mais 1 ponto de atenção." : problems.count > 2 ? "E mais \(problems.count - 1) pontos de atenção." : "O resto está em ordem.")
@@ -52,7 +52,7 @@ struct StatusBanner: View {
                     Text(title).font(.title.weight(.semibold))
                     Text(subtitle).font(.callout).foregroundStyle(.secondary)
                     if let last = store.lastRun {
-                        Text("Check-up \(last.formatted(.relative(presentation: .named)))")
+                        Text("Diagnóstico \(last.formatted(.relative(presentation: .named)))")
                             .font(.caption).foregroundStyle(.tertiary)
                     }
                 }
@@ -65,7 +65,7 @@ struct StatusBanner: View {
                     ForEach(problems.prefix(3)) { finding in problemRow(finding) }
                 }
                 if problems.count > 3 {
-                    Button("Ver os \(problems.count) pontos no Check-up") { selection = .checkup }.buttonStyle(.link)
+                    Button("Ver os \(problems.count) pontos no Diagnóstico") { selection = .checkup }.buttonStyle(.link)
                 }
             }
 
@@ -75,7 +75,7 @@ struct StatusBanner: View {
                 shortcut("Mac lento", "speedometer", .processes)
                 shortcut("Bateria", "battery.75percent", .battery)
                 shortcut("Temperatura", "thermometer.medium", .temperature)
-                shortcut("Perguntar ao Tri", "triangle", .tri)
+                shortcut("Perguntar ao Doc", "stethoscope", .tri)
             }
         }
         .padding(20)

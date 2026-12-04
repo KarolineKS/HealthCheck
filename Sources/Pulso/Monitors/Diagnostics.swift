@@ -356,7 +356,7 @@ enum ProcessGlossary {
         "com.docker.virtualization": Entry(what: "A máquina virtual do Docker.", tip: "Ajuste a memória em Docker → Settings → Resources."),
         "virtualization.virtualmachine": Entry(what: "Uma máquina virtual (Docker, UTM, Parallels).", tip: "Reserva a RAM configurada."),
         "node": Entry(what: "Um programa em Node.js (servidor de desenvolvimento, build, ferramenta).", tip: "Veja na tela Rede qual porta ele usa."),
-        "python3": Entry(what: "Um script ou ferramenta em Python.", tip: "Pode ser um modelo de IA local (como o do Tri)."),
+        "python3": Entry(what: "Um script ou ferramenta em Python.", tip: "Pode ser um modelo de IA local (como o do Doc)."),
         "claude": Entry(what: "Claude Code ou o app Claude.", tip: "Normal enquanto está trabalhando."),
     ]
 }

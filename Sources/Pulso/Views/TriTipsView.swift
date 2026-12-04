@@ -30,7 +30,7 @@ struct TriTipsView: View {
         let observations = TriTips.observations(disk: system.disk, memory: system.memory.pressure,
                                                sustainedMemory: system.attention.sustainedMemoryPressure,
                                                thermal: system.thermal, battery: system.battery)
-        Page("Dicas do Dr. Pico", subtitle: "Entende o que teu Mac está mostrando e o que vale fazer.",
+        Page("Dicas do Doc", subtitle: "Entende o que teu Mac está mostrando e o que vale fazer.",
              symbol: "lightbulb", accent: .overview) {
             Label("Só leitura", systemImage: "lock.shield")
                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)

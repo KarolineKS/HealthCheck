@@ -60,7 +60,7 @@ struct BatteryView: View {
             PowerComparison.recent(samples, after: $0)
         }
         return Card(title: "O que mudou no consumo?", symbol: "bolt.badge.clock", accent: accent) {
-            Text("Guarde uma referência e mude uma coisa por vez: diminua o brilho ou pause uma tarefa que tu conhece. O Cortex compara a descarga total do Mac, não o consumo de cada app.")
+            Text("Guarde uma referência e mude uma coisa por vez: diminua o brilho ou pause uma tarefa que tu conhece. O Checkup compara a descarga total do Mac, não o consumo de cada app.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let reference {
@@ -170,7 +170,7 @@ struct BatteryView: View {
                        format: @escaping (Double) -> String) -> some View {
         Card(title: title, symbol: symbol, accent: accent) {
             if let oldest = samples.first, let newest = samples.last, samples.count > 1 {
-                Text("\(oldest.date.formatted(.dateTime.hour().minute())) – \(newest.date.formatted(.dateTime.hour().minute())) · leituras locais desde que o Cortex abriu, até 15 min")
+                Text("\(oldest.date.formatted(.dateTime.hour().minute())) – \(newest.date.formatted(.dateTime.hour().minute())) · leituras locais desde que o Checkup abriu, até 15 min")
                     .font(.caption).foregroundStyle(.secondary)
                 LiveChart(series: [.init(name: name, samples: samples, accent: accent)], maxValue: bound, format: format)
                     .frame(height: 150)

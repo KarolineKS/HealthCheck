@@ -39,7 +39,7 @@ struct LongHistoryCard: View {
             }
             let data = points
             if data.count < 3 {
-                Text("O Cortex guarda um ponto por minuto enquanto está aberto (mesmo só na barra de menus). Em alguns minutos o gráfico aparece aqui.")
+                Text("O Checkup guarda um ponto por minuto enquanto está aberto (mesmo só na barra de menus). Em alguns minutos o gráfico aparece aqui.")
                     .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
             } else {
                 chart(data)
@@ -99,7 +99,7 @@ struct LongHistoryCard: View {
         case .temperature:
             let temps = data.filter { $0.temperature.map(PlotLayout.validTemperature) ?? false }
             if temps.count < 3 {
-                Text("Este Mac não informa a temperatura em graus, ou o Cortex ainda está juntando os pontos.")
+                Text("Este Mac não informa a temperatura em graus, ou o Checkup ainda está juntando os pontos.")
                     .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
             } else {
                 Chart {

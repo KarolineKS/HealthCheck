@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// One problem (or good news) found by the check-up, with what to do about it.
+/// One problem (or good news) found by the diagnóstico, with what to do about it.
 struct Finding: Identifiable, Hashable, Sendable {
     enum Level: Int, Comparable, Sendable {
         case good = 0, tip = 1, warning = 2, critical = 3
@@ -16,7 +16,7 @@ struct Finding: Identifiable, Hashable, Sendable {
     var actions: [TriAction] = []
 }
 
-/// Safe things the user can trigger from a finding or from a Tri answer. Nothing runs without a click,
+/// Safe things the user can trigger from a finding or from a Doc answer. Nothing runs without a click,
 /// and anything that deletes or quits asks first.
 enum TriAction: Hashable, Sendable, Identifiable {
     case openPane(String)
@@ -39,7 +39,7 @@ enum TriAction: Hashable, Sendable, Identifiable {
         case .scanCleanup: "Procurar o que limpar"
         case .restartDocker: "Reiniciar o Docker"
         case .quitApp(let name): "Fechar \(name)"
-        case .runCheckup: "Fazer check-up completo"
+        case .runCheckup: "Fazer diagnóstico completo"
         }
     }
 
@@ -277,7 +277,7 @@ final class CheckupStore {
         return list.sorted { ($0.level, $1.title) > ($1.level, $0.title) }
     }
 
-    /// Short text version, for Tri.
+    /// Short text version, for Doc.
     var summaryForTri: [String] {
         findings.filter { $0.level > .good }.map { "[\(["ok", "dica", "atenção", "grave"][$0.level.rawValue])] \($0.title): \($0.detail)" }
     }

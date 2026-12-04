@@ -21,8 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Closing the window: if the menu bar icon is on, Cortex leaves the Dock and keeps watching from the menu bar
-    /// (Tri's alerts keep working). If the icon is off, closing the window quits for real.
+    /// Closing the window: if the menu bar icon is on, Checkup leaves the Dock and keeps watching from the menu bar
+    /// (Doc's alerts keep working). If the icon is off, closing the window quits for real.
     @MainActor static func mainWindowClosed() {
         let menuBar = UserDefaults.standard.object(forKey: "showMenuBarExtra") as? Bool ?? true
         if menuBar {
@@ -59,7 +59,7 @@ struct PulsoApp: App {
     }
 
     var body: some Scene {
-        Window("Cortex", id: "main") {
+        Window("Checkup", id: "main") {
             ContentView()
                 .environment(system)
                 .environment(processes)
@@ -75,7 +75,7 @@ struct PulsoApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(replacing: .appTermination) {
-                Button("Sair do Cortex") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                Button("Sair do Checkup") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }
         }
 
