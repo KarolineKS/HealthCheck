@@ -79,6 +79,13 @@ struct PulsoApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .help) {
+                Button("Glossário") { navigation.requestedPane = .glossary }
+                Button("Perguntar ao Doc") { navigation.requestedPane = .tri }
+                if let url = Feedback.url() { Link("Enviar feedback…", destination: url) }
+                Divider()
+                Button("Ver as boas-vindas de novo") { UserDefaults.standard.set(false, forKey: "welcomeSeen") }
+            }
             CommandGroup(replacing: .appTermination) {
                 Button("Sair do HealthCheck") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }
