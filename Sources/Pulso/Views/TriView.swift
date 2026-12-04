@@ -110,7 +110,7 @@ struct TriView: View {
 
     private var hero: some View {
         HStack(spacing: 18) {
-            DocAvatar().frame(width: 78, height: 78).accessibilityHidden(true)
+            DocMascot().frame(width: 78, height: 78).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Oi, eu sou o Doc!").font(.system(size: 26, weight: .semibold))
                 Text("Pergunta do teu jeito, até com erro de digitação. Eu leio o que o HealthCheck mede agora (disco, memória, bateria, sono, Docker, o que abre com o Mac) e te digo o que fazer, com botões para resolver.")
@@ -128,7 +128,7 @@ struct TriView: View {
 
     private var compactHeader: some View {
         HStack(spacing: 10) {
-            DocAvatar().frame(width: 28, height: 28)
+            DocMascot().frame(width: 28, height: 28)
             Text("Doc").font(.title3.weight(.semibold))
             modelStatus
             Spacer()
@@ -267,7 +267,7 @@ struct TriView: View {
         let reply = entry.reply
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
-                DocAvatar().frame(width: 24, height: 24).accessibilityHidden(true)
+                DocMascot().frame(width: 24, height: 24).accessibilityHidden(true)
                 Text("Doc").font(.callout.weight(.semibold))
                 Text(reply.source).font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -537,22 +537,35 @@ struct TriView: View {
     }
 }
 
-/// Doc's avatar: the HealthCheck mark (a heartbeat that ends in a check) on the app's green tile.
-private struct DocAvatar: View {
-    private static let mark: [CGPoint] = [CGPoint(x: 232, y: 532), CGPoint(x: 376, y: 532), CGPoint(x: 438, y: 384),
-                                          CGPoint(x: 522, y: 658), CGPoint(x: 792, y: 348)]
-
+/// Doc's face: the little green triangle with eyes and a smile.
+struct DocMascot: View {
     var body: some View {
         GeometryReader { geometry in
             let s = min(geometry.size.width, geometry.size.height)
-            // Same points as scripts/DrawIcon.swift, mapped from the 824-pt tile to this view.
-            let points = Self.mark.map { CGPoint(x: ($0.x - 100) / 824 * s, y: ($0.y - 100) / 824 * s) }
             ZStack {
-                RoundedRectangle(cornerRadius: s * 0.24, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: 0x4ADE9B), Color(hex: 0x16A47A), Color(hex: 0x0B6B63)],
-                                         startPoint: .top, endPoint: .bottom))
-                Path { path in path.addLines(points) }
-                    .stroke(.white, style: StrokeStyle(lineWidth: max(1.6, s * 0.085), lineCap: .round, lineJoin: .round))
+                Path { path in
+                    path.move(to: CGPoint(x: s * 0.50, y: s * 0.10))
+                    path.addQuadCurve(to: CGPoint(x: s * 0.62, y: s * 0.19), control: CGPoint(x: s * 0.57, y: s * 0.10))
+                    path.addLine(to: CGPoint(x: s * 0.91, y: s * 0.70))
+                    path.addQuadCurve(to: CGPoint(x: s * 0.80, y: s * 0.88), control: CGPoint(x: s * 1.00, y: s * 0.87))
+                    path.addLine(to: CGPoint(x: s * 0.20, y: s * 0.88))
+                    path.addQuadCurve(to: CGPoint(x: s * 0.09, y: s * 0.70), control: CGPoint(x: s * 0.00, y: s * 0.87))
+                    path.addLine(to: CGPoint(x: s * 0.38, y: s * 0.19))
+                    path.addQuadCurve(to: CGPoint(x: s * 0.50, y: s * 0.10), control: CGPoint(x: s * 0.43, y: s * 0.10))
+                    path.closeSubpath()
+                }
+                .fill(LinearGradient(colors: [Color(hex: 0xD3F5AA), Color(hex: 0x6DBDA0)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                ForEach([0.38, 0.62], id: \.self) { x in
+                    Capsule().fill(Color(hex: 0x182C28))
+                        .frame(width: s * 0.067, height: s * 0.113)
+                        .position(x: s * x, y: s * 0.59)
+                }
+                Path { path in
+                    path.move(to: CGPoint(x: s * 0.467, y: s * 0.702))
+                    path.addQuadCurve(to: CGPoint(x: s * 0.533, y: s * 0.702),
+                                      control: CGPoint(x: s * 0.5, y: s * 0.752))
+                }.stroke(Color(hex: 0x244438), style: StrokeStyle(lineWidth: max(1, s * 0.022), lineCap: .round))
             }
         }
     }
