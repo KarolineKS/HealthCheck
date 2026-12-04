@@ -115,7 +115,14 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
         content.body = body
         content.userInfo = ["question": question]
         content.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: alert.id.uuidString, content: content, trigger: nil))
+        let request = UNNotificationRequest(identifier: alert.id.uuidString, content: content, trigger: nil)
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus
+            if status == .authorized || status == .provisional, (try? await center.add(request)) != nil { return }
+            // macOS refused (common while the app is signed only on this Mac): show Doc's own banner instead.
+            AlertToast.show(title: content.title, body: body) { [weak self] in self?.open?(question) }
+        }
     }
 
     /// For the settings screen: shows what an alert looks like.
