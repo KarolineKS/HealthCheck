@@ -52,7 +52,7 @@ struct StatusBanner: View {
                     Text(title).font(.title.weight(.semibold))
                     Text(subtitle).font(.callout).foregroundStyle(.secondary)
                     if let last = store.lastRun {
-                        Text("Check-up \(last.formatted(.relative(presentation: .named)))")
+                        Text("Diagnóstico \(last.formatted(.relative(presentation: .named)))")
                             .font(.caption).foregroundStyle(.tertiary)
                     }
                 }
@@ -65,7 +65,7 @@ struct StatusBanner: View {
                     ForEach(problems.prefix(3)) { finding in problemRow(finding) }
                 }
                 if problems.count > 3 {
-                    Button("Ver os \(problems.count) pontos no Check-up") { selection = .checkup }.buttonStyle(.link)
+                    Button("Ver os \(problems.count) pontos no Diagnóstico") { selection = .checkup }.buttonStyle(.link)
                 }
             }
 

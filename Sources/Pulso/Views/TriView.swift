@@ -160,7 +160,7 @@ struct TriView: View {
                         Text("Nota \(checkup.score)/100").font(.caption.weight(.semibold)).monospacedDigit()
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.quaternary, in: Capsule())
-                        Button("Ver check-up") { selection = .checkup }.buttonStyle(.link).font(.caption)
+                        Button("Ver diagnóstico") { selection = .checkup }.buttonStyle(.link).font(.caption)
                     }
                 }
                 ForEach(checkup.problems.prefix(3)) { finding in

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Running actions (shared by the check-up and Doc)
+// MARK: - Running actions (shared by the diagnóstico and Doc)
 
 struct ActionButton: View {
     let action: TriAction
@@ -83,7 +83,7 @@ struct ActionButton: View {
     }
 }
 
-// MARK: - Check-up
+// MARK: - Diagnóstico
 
 struct CheckupView: View {
     @Binding var selection: Pane
@@ -97,7 +97,7 @@ struct CheckupView: View {
     private var context: CheckupStore.Context { .init(system: system, processes: processes, docker: docker, cleanup: cleanup) }
 
     var body: some View {
-        Page("Check-up", subtitle: "Tudo que pode estar deixando o teu Mac lento, cheio ou sem bateria, num lugar só.",
+        Page("Diagnóstico", subtitle: "Tudo que pode estar deixando o teu Mac lento, cheio ou sem bateria, num lugar só.",
              symbol: "stethoscope", accent: .overview) {
             Button { Task { await store.run(context) } } label: {
                 Label(store.isRunning ? "Analisando…" : "Analisar de novo", systemImage: "arrow.clockwise")
@@ -153,7 +153,7 @@ struct CheckupView: View {
                         if store.isRunning { ProgressView().controlSize(.mini); Text(store.progress).font(.caption).foregroundStyle(.secondary) }
                     }
                     if store.lastRun != nil {
-                        Button { selection = .tri; TriInbox.shared.pending = "Faz um resumo do meu check-up e me diz por onde começar." } label: {
+                        Button { selection = .tri; TriInbox.shared.pending = "Faz um resumo do meu diagnóstico e me diz por onde começar." } label: {
                             Label("Pedir para o Doc explicar e priorizar", systemImage: "sparkle")
                         }
                         .buttonStyle(.bordered).controlSize(.small).padding(.top, 2)

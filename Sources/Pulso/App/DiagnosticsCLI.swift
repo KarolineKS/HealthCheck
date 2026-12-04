@@ -1,7 +1,7 @@
 import Foundation
 import AppKit
 
-/// `Checkup --diagnostico`: prints the check-up readings in the terminal and exits (for testing).
+/// `Checkup --diagnostico`: prints the diagnóstico readings in the terminal and exits (for testing).
 enum DiagnosticsCLI {
     static func run() -> Never {
         let done = DispatchSemaphore(value: 0)

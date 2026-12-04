@@ -23,7 +23,7 @@ MODELS = [m for m in [os.environ.get("TRI_MODEL"), "mlx-community/Qwen3-4B-Instr
 GREETING = re.compile(r"^\W*(oi+|ol[aá]|e a[ií]|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom|valeu|obrigad[ao]|brigad[ao]|tchau|hey|hello)\b", re.I)
 PANES = {
     "temperature": "Temperatura",
-    "overview": "Visão geral", "checkup": "Check-up", "spaceCheck": "Raio-X de espaço", "cpu": "CPU", "gpu": "GPU",
+    "overview": "Visão geral", "checkup": "Diagnóstico", "spaceCheck": "Raio-X de espaço", "cpu": "CPU", "gpu": "GPU",
     "memory": "Memória", "battery": "Bateria", "processes": "Processos", "windows": "Janelas", "startup": "Itens de início",
     "ports": "Rede", "docker": "Docker", "cleanup": "Limpeza",
 }
@@ -64,7 +64,7 @@ SEGURANÇA
 - Tu não executas nada. Podes oferecer botões de AÇÃO; a pessoa clica e confirma.
 
 O QUE O CHECKUP TEM (não inventes outros recursos)
-- Check-up (checkup): nota de 0 a 100 e lista de problemas com botões para resolver.
+- Diagnóstico (checkup): nota de 0 a 100 e lista de problemas com botões para resolver.
 - Raio-X de espaço (spaceCheck): maiores pastas e o que está escondido em "Dados do Sistema" (Docker, backups de iPhone, Xcode, caches, dados de apps).
 - Limpeza (cleanup): caches, logs, caches de dev, downloads antigos, node_modules parados, arquivos grandes → Lixeira; botão Esvaziar Lixeira.
 - Docker (docker): tamanho por projeto, limpeza segura e Reiniciar o Docker Desktop. Limpeza do Docker apaga na hora. \

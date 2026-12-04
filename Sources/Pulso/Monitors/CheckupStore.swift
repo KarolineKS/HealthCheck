@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// One problem (or good news) found by the check-up, with what to do about it.
+/// One problem (or good news) found by the diagnóstico, with what to do about it.
 struct Finding: Identifiable, Hashable, Sendable {
     enum Level: Int, Comparable, Sendable {
         case good = 0, tip = 1, warning = 2, critical = 3
@@ -39,7 +39,7 @@ enum TriAction: Hashable, Sendable, Identifiable {
         case .scanCleanup: "Procurar o que limpar"
         case .restartDocker: "Reiniciar o Docker"
         case .quitApp(let name): "Fechar \(name)"
-        case .runCheckup: "Fazer check-up completo"
+        case .runCheckup: "Fazer diagnóstico completo"
         }
     }
 
