@@ -1,8 +1,19 @@
 # HealthCheck
 
-O antigo Pulso agora se chama HealthCheck. A pasta deste projeto, o identificador do app e o diretório de dados mantêm seus nomes técnicos para preservar preferências e histórico.
+A saúde do teu Mac, explicada. App nativo de macOS (SwiftUI) que acompanha CPU, memória, disco, temperatura, bateria, processos, portas e Docker, diz em português claro o que precisa de atenção e ajuda a resolver.
 
-Monitor nativo de macOS para acompanhar CPU, GPU, memória, disco, processos, portas e Docker em uma janela só. Também tem um painel na barra de menus e uma tela de limpeza. O monitoramento roda localmente, sem conta do HealthCheck ou serviço remoto do app. A tela Docker acompanha o contexto ativo do teu CLI Docker.
+- **Visão geral** com nota de saúde e os problemas mais importantes, cada um com botão para resolver.
+- **Doc**, assistente de IA que roda no próprio Mac (MLX), responde perguntas sobre o teu Mac e manda alertas quando algo sai do normal.
+- **Diagnóstico**, **Raio-X de espaço** e **Limpeza**: o que ocupa o disco, cache por app, Docker e fotos iguais (fica a original, as cópias vão para a Lixeira, com desfazer).
+- **Temperatura** peça por peça (CPU, GPU, SSD, bateria) e ventoinhas.
+- **Itens de início**: liga e desliga o que abre junto com o Mac.
+- **Widget** de mesa e painel na barra de menus.
+
+Tudo roda localmente, sem conta nem serviço remoto. O projeto ainda usa nomes técnicos antigos (pasta `Sources/Pulso`, identificador `local.pulso.app`) para preservar preferências e histórico.
+
+## Fluxo de trabalho
+
+Gitflow: `main` tem só versões lançadas (com tag `vX.Y.Z`), `dev` recebe o trabalho do dia a dia, e cada mudança nasce num branch `feature/…` (ou `fix/…`) a partir da `dev`. Versões saem de `release/X.Y.Z`, que entra na `main` e volta para a `dev`. Commits pequenos, um assunto cada.
 
 ## Rodar no Mac
 
@@ -27,7 +38,7 @@ open dist/HealthCheck.app
 ./scripts/make-dmg.sh
 ```
 
-O primeiro script compila Apple Silicon e Intel, junta as duas arquiteturas e cria `dist/HealthCheck.app` com ícone do Finder e Dock. O segundo gera `dist/HealthCheck-local.dmg`, com atalho para Aplicativos. O pacote local usa assinatura ad hoc e serve para teste nesta máquina. Para distribuir para outras pessoas, use o fluxo abaixo. Se o DMG local já existir, escolha outro nome de saída para preservá-lo.
+O primeiro script compila Apple Silicon e Intel, junta as duas arquiteturas e cria `dist/HealthCheck.app` com ícone do Finder e Dock. O segundo gera `dist/HealthCheck-<versão>.dmg`: uma janela com o ícone do app, uma seta e a pasta Aplicativos, para instalar arrastando. O pacote local usa assinatura ad hoc e serve para teste nesta máquina. Para distribuir para outras pessoas, use o fluxo abaixo. Se o DMG local já existir, escolha outro nome de saída para preservá-lo.
 
 No teste do pacote, confira se o app abre pelo Finder, se o Dock tem o ícone e se o painel da barra de menus aparece. Também vale comparar as telas de CPU e memória com o Monitor de Atividade. A ação explícita **Esvaziar Lixeira** usa o Finder e pode pedir autorização de Automação do macOS; não execute essa ação na máquina de uso diário para testar.
 
