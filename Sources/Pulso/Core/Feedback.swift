@@ -3,7 +3,7 @@ import Foundation
 /// Where testers send feedback during the free test period. Swap `form` for a Google Form or Tally link to collect
 /// feedback without a GitHub account.
 enum Feedback {
-    static let form = "https://github.com/KarolineKS/HealthCheck-/issues/new"
+    static let form = "https://github.com/KarolineKS/HealthCheck/issues/new"
 
     static func url(version: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev",
                     system: String = ProcessInfo.processInfo.operatingSystemVersionString,
