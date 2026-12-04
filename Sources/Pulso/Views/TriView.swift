@@ -73,7 +73,7 @@ struct TriView: View {
                             questionBubble(pending)
                             HStack(spacing: 9) {
                                 ProgressView().controlSize(.small)
-                                Text("Tri está consultando…").font(.callout).foregroundStyle(.secondary)
+                                Text("Doc está consultando…").font(.callout).foregroundStyle(.secondary)
                             }
                         }
                         Color.clear.frame(height: 1).id("tri-bottom")
@@ -112,7 +112,7 @@ struct TriView: View {
         HStack(spacing: 18) {
             TriMascot().frame(width: 78, height: 78).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Oi, eu sou o Tri!").font(.system(size: 26, weight: .semibold))
+                Text("Oi, eu sou o Doc!").font(.system(size: 26, weight: .semibold))
                 Text("Pergunta do teu jeito, até com erro de digitação. Eu leio o que o Checkup mede agora (disco, memória, bateria, sono, Docker, o que abre com o Mac) e te digo o que fazer, com botões para resolver.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 modelStatus.padding(.top, 2)
@@ -129,7 +129,7 @@ struct TriView: View {
     private var compactHeader: some View {
         HStack(spacing: 10) {
             TriMascot().frame(width: 28, height: 28)
-            Text("Tri").font(.title3.weight(.semibold))
+            Text("Doc").font(.title3.weight(.semibold))
             modelStatus
             Spacer()
             Button { entries.removeAll() } label: { Label("Nova conversa", systemImage: "square.and.pencil") }
@@ -242,7 +242,7 @@ struct TriView: View {
                     .help("Enviar (Return)")
                 }
             }
-            Text("O Tri só sugere: nada é apagado ou fechado sem tu clicar e confirmar. A conversa não é salva.")
+            Text("O Doc só sugere: nada é apagado ou fechado sem tu clicar e confirmar. A conversa não é salva.")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 12)
@@ -268,7 +268,7 @@ struct TriView: View {
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 TriMascot().frame(width: 24, height: 24).accessibilityHidden(true)
-                Text("Tri").font(.callout.weight(.semibold))
+                Text("Doc").font(.callout.weight(.semibold))
                 Text(reply.source).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if let seconds = reply.seconds {
@@ -530,9 +530,9 @@ struct TriView: View {
         case .docker:
             return Reply(text: "A tela Docker separa os resultados confirmados pelo motor dos dados indisponíveis. No Checkup, abre Docker; não recomendo limpar volumes com base numa suposição.", source: "Orientação do Checkup", pane: .docker)
         case .overview:
-            return Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Tri")
+            return Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Doc")
         default:
-            return Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Tri")
+            return Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Doc")
         }
     }
 }

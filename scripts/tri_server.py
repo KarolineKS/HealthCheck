@@ -1,4 +1,4 @@
-"""Tri: assistente local do Checkup. Processo persistente; o modelo carrega uma vez e responde em streaming.
+"""Doc: assistente local do Checkup. Processo persistente; o modelo carrega uma vez e responde em streaming.
 
 Entrada (stdin), uma linha JSON por mensagem:
   {"id": "...", "question": "...", "facts": {...}, "history": [{"q": "...", "a": "..."}]}
@@ -7,7 +7,7 @@ Saída (stdout), linhas JSON:
   {"status": "pronto", "model": "..."}
   {"id": "...", "delta": "texto"}
   {"id": "...", "done": true, "pane": "...", "actions": [...], "suggestions": [...]}
-O Tri só escreve texto. Ações são só sugestões: o app mostra botões e a pessoa decide (com confirmação).
+O Doc só escreve texto. Ações são só sugestões: o app mostra botões e a pessoa decide (com confirmação).
 """
 import json
 import os
@@ -29,7 +29,7 @@ PANES = {
 }
 MARKERS = ("TELA", "TELAS", "ACAO", "ACOES", "SUGESTAO", "SUGESTOES")
 
-SYSTEM = f"""Tu és o Tri, o assistente do Checkup, um app que cuida deste Mac. Fala português do Brasil, com "tu", \
+SYSTEM = f"""Tu és o Doc, o assistente do Checkup, um app que cuida deste Mac. Fala português do Brasil, com "tu", \
 simpático, direto e prático, como um amigo que entende muito de Mac.
 
 IDIOMA: português do BRASIL sempre. Nunca de Portugal: diga "arquivo" (não "ficheiro"), "tu estás usando" \
@@ -194,7 +194,7 @@ class Brain:
         question = str(request.get("question", ""))[:600]
         facts = facts_text(request.get("facts") or {})
         if GREETING.search(question) and len(question) < 60:
-            question += ("\n(Isto é só um cumprimento. Tu és o Tri, o assistente; a pessoa é quem fala contigo. Responde em até 2 frases, "
+            question += ("\n(Isto é só um cumprimento. Tu és o Doc, o assistente; a pessoa é quem fala contigo. Responde em até 2 frases, "
                          "no estilo: \"Oi! Tudo certo por aqui. Só um aviso: <conclusão nº 1 em poucas palavras>. Quer que eu te ajude com isso?\" "
                          "Sem lista de passos, sem AÇÃO.)")
         messages.append({"role": "user", "content": f"LEITURAS (medidas agora pelo Checkup):\n{facts}\n\nPERGUNTA: {question}"})

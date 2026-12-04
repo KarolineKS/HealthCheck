@@ -8,7 +8,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .overview: "Visão geral"
-        case .tri: "Tri · Assistente"
+        case .tri: "Doc · Assistente"
         case .tips: "Dicas"
         case .checkup: "Check-up"
         case .startup: "Itens de início"
@@ -29,7 +29,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
-        case .tri: "triangle"
+        case .tri: "stethoscope"
         case .tips: "lightbulb"
         case .checkup: "stethoscope"
         case .startup: "power"

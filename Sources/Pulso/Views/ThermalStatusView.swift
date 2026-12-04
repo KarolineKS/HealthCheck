@@ -93,7 +93,7 @@ struct TemperatureView: View {
         }
         add("CPU · desempenho", "cpu", r.performance, 90, 105, "Núcleos que fazem o trabalho pesado. Até ~100 °C sob carga é normal.")
         add("CPU · eficiência", "leaf", r.efficiency, 90, 105, "Núcleos de tarefas leves e em segundo plano.")
-        add("GPU", "cube.transparent", r.gpu, 90, 105, "Gráficos, vídeo, jogos e IA local (como o Tri).")
+        add("GPU", "cube.transparent", r.gpu, 90, 105, "Gráficos, vídeo, jogos e IA local (como o Doc).")
         add("SSD", "internaldrive", r.ssd, 55, 70, "Acima de 70 °C o SSD reduz a velocidade para se proteger.")
         add("Bateria", "battery.75percent", r.battery, 36, 40, "Bateria quente envelhece mais rápido. É a peça mais sensível ao calor.")
         add("Apoio das mãos", "hand.raised", r.palmRest, 36, 42, "O que tu sentes no teclado. Conforto, não risco.")
@@ -147,7 +147,7 @@ struct TemperatureView: View {
             Button {
                 TriInbox.shared.pending = "Meu Mac está quente? O que está esquentando e o que eu faço?"
                 selection = .tri
-            } label: { Label("Perguntar ao Tri", systemImage: "triangle") }.buttonStyle(.bordered)
+            } label: { Label("Perguntar ao Doc", systemImage: "stethoscope") }.buttonStyle(.bordered)
         } content: {
             Card(padding: 18) {
                 HStack(alignment: .center, spacing: 18) {

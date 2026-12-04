@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Running actions (shared by the check-up and Tri)
+// MARK: - Running actions (shared by the check-up and Doc)
 
 struct ActionButton: View {
     let action: TriAction
@@ -154,7 +154,7 @@ struct CheckupView: View {
                     }
                     if store.lastRun != nil {
                         Button { selection = .tri; TriInbox.shared.pending = "Faz um resumo do meu check-up e me diz por onde começar." } label: {
-                            Label("Pedir para o Tri explicar e priorizar", systemImage: "sparkle")
+                            Label("Pedir para o Doc explicar e priorizar", systemImage: "sparkle")
                         }
                         .buttonStyle(.bordered).controlSize(.small).padding(.top, 2)
                     }
@@ -218,7 +218,7 @@ struct FindingCard: View {
     }
 }
 
-/// Lets other screens hand a question to Tri.
+/// Lets other screens hand a question to Doc.
 @Observable @MainActor
 final class TriInbox {
     static let shared = TriInbox()

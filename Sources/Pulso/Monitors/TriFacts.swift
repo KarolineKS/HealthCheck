@@ -1,6 +1,6 @@
 import Foundation
 
-/// Builds the snapshot of real readings that goes to Tri's model with each question.
+/// Builds the snapshot of real readings that goes to Doc's model with each question.
 /// Everything here is measured now; the model is told to use only these numbers.
 @MainActor
 enum TriFacts {

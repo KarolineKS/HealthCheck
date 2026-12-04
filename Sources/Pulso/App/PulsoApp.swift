@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Closing the window: if the menu bar icon is on, Checkup leaves the Dock and keeps watching from the menu bar
-    /// (Tri's alerts keep working). If the icon is off, closing the window quits for real.
+    /// (Doc's alerts keep working). If the icon is off, closing the window quits for real.
     @MainActor static func mainWindowClosed() {
         let menuBar = UserDefaults.standard.object(forKey: "showMenuBarExtra") as? Bool ?? true
         if menuBar {

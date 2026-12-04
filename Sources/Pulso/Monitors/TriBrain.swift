@@ -34,7 +34,7 @@ final class TriBrain {
     /// Starts loading the model in the background so the first answer is quick.
     func warmUp() {
         guard state == .idle, isInstalled, let script else {
-            if !isInstalled { state = .unavailable("O modelo local do Tri não está instalado.") }
+            if !isInstalled { state = .unavailable("O modelo local do Doc não está instalado.") }
             return
         }
         let job = Process()
@@ -139,14 +139,14 @@ final class TriBrain {
 
     func shutdown() { process?.terminate() }
 
-    /// Asks Busca de Prints to pause its indexing while Tri is answering, so the answer comes fast.
+    /// Asks Busca de Prints to pause its indexing while Doc is answering, so the answer comes fast.
     static func requestGPU(_ needed: Bool) {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("BuscaDePrints", isDirectory: true)
         let flag = folder.appendingPathComponent("pausar")
         if needed {
             guard FileManager.default.fileExists(atPath: folder.path) else { return }
-            FileManager.default.createFile(atPath: flag.path, contents: Data("Tri".utf8))
+            FileManager.default.createFile(atPath: flag.path, contents: Data("Doc".utf8))
         } else {
             try? FileManager.default.removeItem(at: flag)
         }

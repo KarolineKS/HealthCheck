@@ -20,7 +20,7 @@ struct MenuBarLabel: View {
             }
         }
         .task {
-            // The menu bar label lives as long as the app, so Tri watches even with the window closed.
+            // The menu bar label lives as long as the app, so Doc watches even with the window closed.
             guard CaptureCLI.requested == nil, Bundle.main.bundleIdentifier != nil else { return }
             let watcher = TriWatcher.shared
             watcher.open = { [navigation, openWindow] question in
@@ -113,7 +113,7 @@ struct MenuBarPanel: View {
                         Image(systemName: "triangle.fill").foregroundStyle(Color(hex: 0xE8A33D)).font(.caption)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.title).font(.callout.weight(.semibold))
-                            Text("Aviso do Tri · \(alert.date.formatted(date: .omitted, time: .shortened)) · clique para conversar")
+                            Text("Aviso do Doc · \(alert.date.formatted(date: .omitted, time: .shortened)) · clique para conversar")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
@@ -262,7 +262,7 @@ struct SettingsView: View {
                 }
                 .disabled(!showMenuBarExtra)
             }
-            SwiftUI.Section("Tri de olho no Mac") {
+            SwiftUI.Section("Doc de olho no Mac") {
                 Toggle("Me avisar quando algo sair do normal", isOn: $triAlerts)
                 Text("Disco quase cheio, memória no limite por 3 min, app pesado por 5 min, Mac quente, bateria baixa, Docker travado. Cada aviso se repete no máximo a cada algumas horas.")
                     .font(.caption).foregroundStyle(.secondary)

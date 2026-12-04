@@ -16,7 +16,7 @@ struct Finding: Identifiable, Hashable, Sendable {
     var actions: [TriAction] = []
 }
 
-/// Safe things the user can trigger from a finding or from a Tri answer. Nothing runs without a click,
+/// Safe things the user can trigger from a finding or from a Doc answer. Nothing runs without a click,
 /// and anything that deletes or quits asks first.
 enum TriAction: Hashable, Sendable, Identifiable {
     case openPane(String)
@@ -277,7 +277,7 @@ final class CheckupStore {
         return list.sorted { ($0.level, $1.title) > ($1.level, $0.title) }
     }
 
-    /// Short text version, for Tri.
+    /// Short text version, for Doc.
     var summaryForTri: [String] {
         findings.filter { $0.level > .good }.map { "[\(["ok", "dica", "atenção", "grave"][$0.level.rawValue])] \($0.title): \($0.detail)" }
     }

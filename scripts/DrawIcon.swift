@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Pulso: a vital-signs trace on a dark monitor glass. The tall beat is a triangle, Tri's mark.
+// Pulso: a vital-signs trace on a dark monitor glass. The tall beat is a triangle, Doc's mark.
 enum IconError: Error { case invalidDestination, renderFailed, writeFailed }
 
 func paint(size: Int, to file: URL) throws {
