@@ -58,6 +58,10 @@ struct PulsoApp: App {
     @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
 
     init() {
+        // Network ports and Docker show up in the sidebar by default only for people who have developer tools.
+        let developer = ["/Applications/Docker.app", "/opt/homebrew/bin/docker", "/usr/local/bin/docker", "/Applications/Xcode.app"]
+            .contains { FileManager.default.fileExists(atPath: $0) }
+        UserDefaults.standard.register(defaults: ["showDeveloperTools": developer])
         if CommandLine.arguments.contains("--diagnostico") { DiagnosticsCLI.run() }
         if CommandLine.arguments.contains("--testar-aviso") { NotificationProbe.run() }
         if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
