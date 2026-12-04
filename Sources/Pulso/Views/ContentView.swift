@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case overview, tri, tips, glossary, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
+    case overview, tri, tips, glossary, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, apps, startup, ports, docker, cleanup
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .glossary: "Glossário"
         case .checkup: "Diagnóstico"
         case .startup: "Itens de início"
+        case .apps: "Meus apps"
         case .spaceCheck: "Raio-X de espaço"
         case .cpu: "CPU"
         case .temperature: "Temperatura"
@@ -35,6 +36,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .glossary: "character.book.closed"
         case .checkup: "heart.text.square"
         case .startup: "power"
+        case .apps: "square.grid.2x2"
         case .spaceCheck: "viewfinder"
         case .cpu: "cpu"
         case .temperature: "thermometer.medium"
@@ -58,6 +60,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .memory: .memory
         case .battery: .disk
         case .processes, .windows, .startup: .processes
+        case .apps: .cleanup
         case .ports: .ports
         case .docker: .docker
         case .cleanup: .cleanup
@@ -81,7 +84,7 @@ struct ContentView: View {
                     ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips, .glossary]) { row($0) }
                 }
                 SwiftUI.Section("Seu Mac") {
-                    ForEach([Pane.battery, .windows, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
+                    ForEach([Pane.battery, .windows, .apps, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
                 }
                 SwiftUI.Section("Desenvolvimento") {
                     ForEach([Pane.ports, .docker]) { row($0) }
@@ -167,6 +170,7 @@ struct ContentView: View {
         case .glossary: GlossaryView(selection: $selection)
         case .checkup: CheckupView(selection: $selection)
         case .startup: StartupItemsView()
+        case .apps: AppsView()
         case .spaceCheck: SpaceCheckView(selection: $selection)
         case .cpu: CPUView()
         case .temperature: TemperatureView(selection: $selection)
