@@ -73,7 +73,7 @@ struct TriView: View {
                             questionBubble(pending)
                             HStack(spacing: 9) {
                                 ProgressView().controlSize(.small)
-                                Text("Tri está consultando…").font(.callout).foregroundStyle(.secondary)
+                                Text("Doc está consultando…").font(.callout).foregroundStyle(.secondary)
                             }
                         }
                         Color.clear.frame(height: 1).id("tri-bottom")
@@ -112,8 +112,8 @@ struct TriView: View {
         HStack(spacing: 18) {
             TriMascot().frame(width: 78, height: 78).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Oi, eu sou o Tri!").font(.system(size: 26, weight: .semibold))
-                Text("Pergunta do teu jeito, até com erro de digitação. Eu leio o que o Cortex mede agora (disco, memória, bateria, sono, Docker, o que abre com o Mac) e te digo o que fazer, com botões para resolver.")
+                Text("Oi, eu sou o Doc!").font(.system(size: 26, weight: .semibold))
+                Text("Pergunta do teu jeito, até com erro de digitação. Eu leio o que o HealthCheck mede agora (disco, memória, bateria, sono, Docker, o que abre com o Mac) e te digo o que fazer, com botões para resolver.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 modelStatus.padding(.top, 2)
             }
@@ -129,7 +129,7 @@ struct TriView: View {
     private var compactHeader: some View {
         HStack(spacing: 10) {
             TriMascot().frame(width: 28, height: 28)
-            Text("Tri").font(.title3.weight(.semibold))
+            Text("Doc").font(.title3.weight(.semibold))
             modelStatus
             Spacer()
             Button { entries.removeAll() } label: { Label("Nova conversa", systemImage: "square.and.pencil") }
@@ -160,7 +160,7 @@ struct TriView: View {
                         Text("Nota \(checkup.score)/100").font(.caption.weight(.semibold)).monospacedDigit()
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.quaternary, in: Capsule())
-                        Button("Ver check-up") { selection = .checkup }.buttonStyle(.link).font(.caption)
+                        Button("Ver diagnóstico") { selection = .checkup }.buttonStyle(.link).font(.caption)
                     }
                 }
                 ForEach(checkup.problems.prefix(3)) { finding in
@@ -242,7 +242,7 @@ struct TriView: View {
                     .help("Enviar (Return)")
                 }
             }
-            Text("O Tri só sugere: nada é apagado ou fechado sem tu clicar e confirmar. A conversa não é salva.")
+            Text("O Doc só sugere: nada é apagado ou fechado sem tu clicar e confirmar. A conversa não é salva.")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 12)
@@ -268,7 +268,7 @@ struct TriView: View {
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 TriMascot().frame(width: 24, height: 24).accessibilityHidden(true)
-                Text("Tri").font(.callout.weight(.semibold))
+                Text("Doc").font(.callout.weight(.semibold))
                 Text(reply.source).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if let seconds = reply.seconds {
@@ -370,7 +370,7 @@ struct TriView: View {
     /// The smart path: real readings + the local model, streamed into the reply card.
     private func askModel(_ question: String) {
         let history = entries.suffix(3).map { ($0.question, $0.reply.text) }
-        entries.append(Entry(question: question, reply: Reply(text: "", source: "Leituras do Cortex + IA local", streaming: true)))
+        entries.append(Entry(question: question, reply: Reply(text: "", source: "Leituras do HealthCheck + IA local", streaming: true)))
         if entries.count > 24 { entries.removeFirst(entries.count - 24) }
         let id = entries.last!.id
         Task {
@@ -414,7 +414,7 @@ struct TriView: View {
                 let text = await TriLocalModel.answer(question: question)
                 pending = nil
                 add(question, Reply(
-                    text: text ?? "O modelo de orientação não respondeu neste Mac. Ainda posso consultar bateria, temperatura, memória, disco, portas, janelas e prints recentes pelas leituras do Cortex.",
+                    text: text ?? "O modelo de orientação não respondeu neste Mac. Ainda posso consultar bateria, temperatura, memória, disco, portas, janelas e prints recentes pelas leituras do HealthCheck.",
                     source: text == nil ? "Não disponível" : "Guia do macOS · escolhido por MLX local"))
             }
         case .prints:
@@ -458,7 +458,7 @@ struct TriView: View {
     }
 
     private func grounded(_ topic: TriTopic) -> Reply {
-        let evidence = "Leituras locais do Cortex"
+        let evidence = "Leituras locais do HealthCheck"
         switch topic {
         case .battery:
             guard let reading = system.battery else {
@@ -498,41 +498,41 @@ struct TriView: View {
             text += "\nRAM ocupada por si só não prova lentidão."
             return Reply(text: text, source: evidence, pane: .memory)
         case .downloads:
-            return Reply(text: "No Finder, abre Downloads pela barra lateral. ⌘4 ativa a Galeria pra reconhecer pela miniatura; as setas mudam de arquivo. Na lista, a ordenação por Data de Adição ajuda a achar o último. Se o arquivo não estiver ali, vê o histórico de downloads do navegador: cada app pode usar outro destino.", source: "Orientação do Cortex")
+            return Reply(text: "No Finder, abre Downloads pela barra lateral. ⌘4 ativa a Galeria pra reconhecer pela miniatura; as setas mudam de arquivo. Na lista, a ordenação por Data de Adição ajuda a achar o último. Se o arquivo não estiver ali, vê o histórico de downloads do navegador: cada app pode usar outro destino.", source: "Orientação do HealthCheck")
         case .storageAdvice:
             let disk = system.disk
             let measured = disk.total > 0 && (0...disk.total).contains(disk.free)
-            let start = measured ? "O volume que o Cortex mediu tem \(Fmt.disk(disk.free)) livres de \(Fmt.disk(disk.total))." : "Ainda não tenho uma leitura válida do espaço livre."
+            let start = measured ? "O volume que o HealthCheck mediu tem \(Fmt.disk(disk.free)) livres de \(Fmt.disk(disk.total))." : "Ainda não tenho uma leitura válida do espaço livre."
             return Reply(text: """
                 \(start)
 
-                1. No Cortex, abre Raio-X de espaço → Medir pastas pra ver quais pastas locais estão maiores.
+                1. No HealthCheck, abre Raio-X de espaço → Medir pastas pra ver quais pastas locais estão maiores.
                 2. Usa Mostrar no Finder e confere primeiro os arquivos grandes que tu reconhece, como downloads antigos. Se parecer uma cópia, confere onde tá o original.
-                3. Depois de qualquer mudança que tu fizer, mede de novo no Raio-X. Arquivos só no iCloud e pastas que o Cortex não pôde medir ficam fora do mapa.
+                3. Depois de qualquer mudança que tu fizer, mede de novo no Raio-X. Arquivos só no iCloud e pastas que o HealthCheck não pôde medir ficam fora do mapa.
 
                 Não recomendo apagar arquivos do sistema, backups ou snapshots pra tentar liberar espaço.
-                """, source: measured ? evidence : "Orientação do Cortex", pane: .spaceCheck)
+                """, source: measured ? evidence : "Orientação do HealthCheck", pane: .spaceCheck)
         case .disk:
             guard system.disk.total > 0 else {
                 return Reply(text: "Não tenho uma leitura de espaço válida agora.", source: evidence, pane: .spaceCheck)
             }
-            return Reply(text: "\(Fmt.disk(system.disk.free)) livres de \(Fmt.disk(system.disk.total)) no volume medido. O Cortex não remove arquivos por conta própria.", source: evidence, pane: .spaceCheck)
+            return Reply(text: "\(Fmt.disk(system.disk.free)) livres de \(Fmt.disk(system.disk.total)) no volume medido. O HealthCheck não remove arquivos por conta própria.", source: evidence, pane: .spaceCheck)
         case .network:
             guard let updated = ports.lastUpdate, Date().timeIntervalSince(updated) < 30 else {
                 return Reply(text: "A leitura de portas ainda não está disponível ou não é recente. Confere e atualiza na tela Rede.", source: "Sem leitura recente", pane: .ports)
             }
-            return Reply(text: "O Cortex detectou \(ports.listening.count) registro(s) de escuta e \(ports.connections.count) conexão(ões) TCP estabelecida(s) no escopo lido. Isso não significa que a porta está acessível pela internet.", source: evidence, pane: .ports)
+            return Reply(text: "O HealthCheck detectou \(ports.listening.count) registro(s) de escuta e \(ports.connections.count) conexão(ões) TCP estabelecida(s) no escopo lido. Isso não significa que a porta está acessível pela internet.", source: evidence, pane: .ports)
         case .performance:
             guard system.cpuHistory.count > 1 else {
                 return Reply(text: "Ainda não há amostras suficientes para investigar lentidão.", source: evidence, pane: .processes)
             }
             return Reply(text: "CPU total em \(Fmt.percent(system.cpu.total)) e pressão de memória \(system.memory.pressure.label.lowercased()). Uma leitura isolada não diz por que o Mac está lento; na tela Processos dá pra ver se a atividade se sustenta.", source: evidence, pane: .processes)
         case .docker:
-            return Reply(text: "A tela Docker separa os resultados confirmados pelo motor dos dados indisponíveis. No Cortex, abre Docker; não recomendo limpar volumes com base numa suposição.", source: "Orientação do Cortex", pane: .docker)
+            return Reply(text: "A tela Docker separa os resultados confirmados pelo motor dos dados indisponíveis. No HealthCheck, abre Docker; não recomendo limpar volumes com base numa suposição.", source: "Orientação do HealthCheck", pane: .docker)
         case .overview:
-            return Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Tri")
+            return Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Doc")
         default:
-            return Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Tri")
+            return Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Doc")
         }
     }
 }

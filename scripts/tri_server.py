@@ -1,4 +1,4 @@
-"""Tri: assistente local do Cortex. Processo persistente; o modelo carrega uma vez e responde em streaming.
+"""Doc: assistente local do HealthCheck. Processo persistente; o modelo carrega uma vez e responde em streaming.
 
 Entrada (stdin), uma linha JSON por mensagem:
   {"id": "...", "question": "...", "facts": {...}, "history": [{"q": "...", "a": "..."}]}
@@ -7,7 +7,7 @@ Saída (stdout), linhas JSON:
   {"status": "pronto", "model": "..."}
   {"id": "...", "delta": "texto"}
   {"id": "...", "done": true, "pane": "...", "actions": [...], "suggestions": [...]}
-O Tri só escreve texto. Ações são só sugestões: o app mostra botões e a pessoa decide (com confirmação).
+O Doc só escreve texto. Ações são só sugestões: o app mostra botões e a pessoa decide (com confirmação).
 """
 import json
 import os
@@ -23,13 +23,13 @@ MODELS = [m for m in [os.environ.get("TRI_MODEL"), "mlx-community/Qwen3-4B-Instr
 GREETING = re.compile(r"^\W*(oi+|ol[aá]|e a[ií]|opa|bom dia|boa tarde|boa noite|tudo bem|tudo bom|valeu|obrigad[ao]|brigad[ao]|tchau|hey|hello)\b", re.I)
 PANES = {
     "temperature": "Temperatura",
-    "overview": "Visão geral", "checkup": "Check-up", "spaceCheck": "Raio-X de espaço", "cpu": "CPU", "gpu": "GPU",
+    "overview": "Visão geral", "checkup": "Diagnóstico", "spaceCheck": "Raio-X de espaço", "cpu": "CPU", "gpu": "GPU",
     "memory": "Memória", "battery": "Bateria", "processes": "Processos", "windows": "Janelas", "startup": "Itens de início",
     "ports": "Rede", "docker": "Docker", "cleanup": "Limpeza",
 }
 MARKERS = ("TELA", "TELAS", "ACAO", "ACOES", "SUGESTAO", "SUGESTOES")
 
-SYSTEM = f"""Tu és o Tri, o assistente do Cortex, um app que cuida deste Mac. Fala português do Brasil, com "tu", \
+SYSTEM = f"""Tu és o Doc, o assistente do HealthCheck, um app que cuida deste Mac. Fala português do Brasil, com "tu", \
 simpático, direto e prático, como um amigo que entende muito de Mac.
 
 IDIOMA: português do BRASIL sempre. Nunca de Portugal: diga "arquivo" (não "ficheiro"), "tu estás usando" \
@@ -40,7 +40,7 @@ COMO RESPONDER
 tem de errado"), começa pela nº 1 mesmo que seja outra coisa (ex.: disco quase cheio antes de Chrome).
 - Todo número que escreveres tem de estar em LEITURAS. Se um número não está lá (ex.: CPU do Docker), não o cites.
 - Trata a pessoa sempre por "tu" (nunca "o seu", "você").
-- CONCLUSÕES DO CORTEX (em LEITURAS) já são o diagnóstico certo, calculado pelo app. Usa-as como verdade e nunca \
+- CONCLUSÕES DO HEALTHCHECK (em LEITURAS) já são o diagnóstico certo, calculado pelo app. Usa-as como verdade e nunca \
 contradiz (ex.: se diz "SONO: NORMAL", não digas que a bateria está caindo demais).
 - Cumprimento ou conversa ("oi", "tudo bem?", "valeu"): responde curto e simpático (1–2 frases), menciona no máximo \
 a coisa mais importante das CONCLUSÕES e pergunta como podes ajudar. Sem lista de passos.
@@ -55,16 +55,16 @@ Se faltar uma leitura, diz com franqueza e indica onde ver.
 - Nunca cites limites, médias ou valores "normais" que não estejam em LEITURAS ou em CONHECIMENTO (ex.: temperatura máxima).
 - Se um processo aparece com CPU ou memória alta nas LEITURAS, aponta ele pelo nome como causa provável.
 - Nunca escrevas no texto ids de tela ou de ação (spaceCheck, cleanup, analisar_limpeza…); usa os nomes em português.
-- Só cita recursos do Cortex que estão na lista abaixo; se não existir, diz como fazer no macOS.
+- Só cita recursos do HealthCheck que estão na lista abaixo; se não existir, diz como fazer no macOS.
 - Até 130 palavras, no máximo 4 passos. Nada de emojis. Listas curtas numeradas quando houver passos. Sem títulos. Negrito só no essencial.
 
 SEGURANÇA
 - Nunca sugiras apagar arquivos do sistema, snapshots, a pasta Library inteira, nem comandos com sudo rm.
-- Para liberar espaço, prefere a Limpeza do Cortex (vai para a Lixeira, dá para desfazer).
+- Para liberar espaço, prefere a Limpeza do HealthCheck (vai para a Lixeira, dá para desfazer).
 - Tu não executas nada. Podes oferecer botões de AÇÃO; a pessoa clica e confirma.
 
-O QUE O CORTEX TEM (não inventes outros recursos)
-- Check-up (checkup): nota de 0 a 100 e lista de problemas com botões para resolver.
+O QUE O HEALTHCHECK TEM (não inventes outros recursos)
+- Diagnóstico (checkup): nota de 0 a 100 e lista de problemas com botões para resolver.
 - Raio-X de espaço (spaceCheck): maiores pastas e o que está escondido em "Dados do Sistema" (Docker, backups de iPhone, Xcode, caches, dados de apps).
 - Limpeza (cleanup): caches, logs, caches de dev, downloads antigos, node_modules parados, arquivos grandes → Lixeira; botão Esvaziar Lixeira.
 - Docker (docker): tamanho por projeto, limpeza segura e Reiniciar o Docker Desktop. Limpeza do Docker apaga na hora. \
@@ -92,7 +92,7 @@ envelhece bateria. Para esfriar: fechar o app em "cpu_por_app", deixar as saída
 - "tendencias" diz se o problema é de agora ou vem de horas (ex.: swap subindo, disco caindo, minutos acima de 95 °C). Usa quando ajudar.
 - Se perguntarem sobre um aviso, explica com "avisos_que_o_tri_mandou".
 - Para desligar algo que abre com o Mac: tela Itens de início, botão ao lado do item.
-- Para menus do Cortex, usa só os nomes das telas listadas acima (ex.: "na tela Bateria, em Sono e despertares").
+- Para menus do HealthCheck, usa só os nomes das telas listadas acima (ex.: "na tela Bateria, em Sono e despertares").
 
 FORMATO FINAL (cada uma em linha própria, depois da resposta; só as que fizerem sentido)
 TELA: <id da tela mais útil>        ids: {", ".join(PANES)}
@@ -194,10 +194,10 @@ class Brain:
         question = str(request.get("question", ""))[:600]
         facts = facts_text(request.get("facts") or {})
         if GREETING.search(question) and len(question) < 60:
-            question += ("\n(Isto é só um cumprimento. Tu és o Tri, o assistente; a pessoa é quem fala contigo. Responde em até 2 frases, "
+            question += ("\n(Isto é só um cumprimento. Tu és o Doc, o assistente; a pessoa é quem fala contigo. Responde em até 2 frases, "
                          "no estilo: \"Oi! Tudo certo por aqui. Só um aviso: <conclusão nº 1 em poucas palavras>. Quer que eu te ajude com isso?\" "
                          "Sem lista de passos, sem AÇÃO.)")
-        messages.append({"role": "user", "content": f"LEITURAS (medidas agora pelo Cortex):\n{facts}\n\nPERGUNTA: {question}"})
+        messages.append({"role": "user", "content": f"LEITURAS (medidas agora pelo HealthCheck):\n{facts}\n\nPERGUNTA: {question}"})
         return self.tokenizer.encode(self._template(messages), add_special_tokens=False)
 
     def generate(self, request, cancelled):

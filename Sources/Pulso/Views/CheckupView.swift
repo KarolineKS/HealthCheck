@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Running actions (shared by the check-up and Tri)
+// MARK: - Running actions (shared by the diagnóstico and Doc)
 
 struct ActionButton: View {
     let action: TriAction
@@ -83,7 +83,7 @@ struct ActionButton: View {
     }
 }
 
-// MARK: - Check-up
+// MARK: - Diagnóstico
 
 struct CheckupView: View {
     @Binding var selection: Pane
@@ -97,7 +97,7 @@ struct CheckupView: View {
     private var context: CheckupStore.Context { .init(system: system, processes: processes, docker: docker, cleanup: cleanup) }
 
     var body: some View {
-        Page("Check-up", subtitle: "Tudo que pode estar deixando o teu Mac lento, cheio ou sem bateria, num lugar só.",
+        Page("Diagnóstico", subtitle: "Tudo que pode estar deixando o teu Mac lento, cheio ou sem bateria, num lugar só.",
              symbol: "stethoscope", accent: .overview) {
             Button { Task { await store.run(context) } } label: {
                 Label(store.isRunning ? "Analisando…" : "Analisar de novo", systemImage: "arrow.clockwise")
@@ -110,7 +110,7 @@ struct CheckupView: View {
             }
             let problems = store.problems
             if store.lastRun != nil && problems.isEmpty {
-                Card { EmptyState(symbol: "checkmark.seal.fill", title: "Nada preocupante agora", message: "O teu Mac está saudável nas leituras do Cortex.") }
+                Card { EmptyState(symbol: "checkmark.seal.fill", title: "Nada preocupante agora", message: "O teu Mac está saudável nas leituras do HealthCheck.") }
             }
             ForEach(problems) { finding in FindingCard(finding: finding, selection: $selection) }
             let good = store.findings.filter { $0.level == .good }
@@ -153,8 +153,8 @@ struct CheckupView: View {
                         if store.isRunning { ProgressView().controlSize(.mini); Text(store.progress).font(.caption).foregroundStyle(.secondary) }
                     }
                     if store.lastRun != nil {
-                        Button { selection = .tri; TriInbox.shared.pending = "Faz um resumo do meu check-up e me diz por onde começar." } label: {
-                            Label("Pedir para o Tri explicar e priorizar", systemImage: "sparkle")
+                        Button { selection = .tri; TriInbox.shared.pending = "Faz um resumo do meu diagnóstico e me diz por onde começar." } label: {
+                            Label("Pedir para o Doc explicar e priorizar", systemImage: "sparkle")
                         }
                         .buttonStyle(.bordered).controlSize(.small).padding(.top, 2)
                     }
@@ -218,7 +218,7 @@ struct FindingCard: View {
     }
 }
 
-/// Lets other screens hand a question to Tri.
+/// Lets other screens hand a question to Doc.
 @Observable @MainActor
 final class TriInbox {
     static let shared = TriInbox()
@@ -304,7 +304,7 @@ struct StartupItemsView: View {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 26, height: 26)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(app.name).font(.callout.weight(.medium))
-                            Text(app.enabled ? "Abre ao ligar o Mac" : "Desligado pelo Cortex").font(.caption).foregroundStyle(.secondary)
+                            Text(app.enabled ? "Abre ao ligar o Mac" : "Desligado pelo HealthCheck").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Toggle("", isOn: Binding(get: { app.enabled }, set: { setApp(app, $0) }))
@@ -317,7 +317,7 @@ struct StartupItemsView: View {
             } else if loading {
                 ProgressView("Lendo os itens…").controlSize(.small)
             } else {
-                Text("Para ligar e desligar apps aqui, o Cortex precisa da tua permissão para controlar os “Eventos do Sistema”. O macOS pergunta uma vez.")
+                Text("Para ligar e desligar apps aqui, o HealthCheck precisa da tua permissão para controlar os “Eventos do Sistema”. O macOS pergunta uma vez.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Tentar de novo") { Task { apps = await StartupControl.loginApps() } }

@@ -3,8 +3,8 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Tri keeps an eye on the Mac while Cortex is open (even only in the menu bar) and sends a notification when
-/// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Tri on that problem.
+/// Doc keeps an eye on the Mac while HealthCheck is open (even only in the menu bar) and sends a notification when
+/// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Doc on that problem.
 @Observable @MainActor
 final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
     static let shared = TriWatcher()
@@ -40,7 +40,7 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// A condition must hold for `times` checks in a row (one per minute) before Tri says anything.
+    /// A condition must hold for `times` checks in a row (one per minute) before Doc says anything.
     private func sustained(_ kind: String, _ condition: Bool, times: Int) -> Bool {
         strikes[kind] = condition ? (strikes[kind] ?? 0) + 1 : 0
         return (strikes[kind] ?? 0) >= times
@@ -111,11 +111,18 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
         recent = Array(recent.prefix(8))
 
         let content = UNMutableNotificationContent()
-        content.title = "Tri: " + title
+        content.title = "Doc: " + title
         content.body = body
         content.userInfo = ["question": question]
         content.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: alert.id.uuidString, content: content, trigger: nil))
+        let request = UNNotificationRequest(identifier: alert.id.uuidString, content: content, trigger: nil)
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus
+            if status == .authorized || status == .provisional, (try? await center.add(request)) != nil { return }
+            // macOS refused (common while the app is signed only on this Mac): show Doc's own banner instead.
+            AlertToast.show(title: content.title, body: body) { [weak self] in self?.open?(question) }
+        }
     }
 
     /// For the settings screen: shows what an alert looks like.

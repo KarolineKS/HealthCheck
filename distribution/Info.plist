@@ -5,17 +5,17 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>pt-BR</string>
   <key>CFBundleDisplayName</key>
-  <string>Cortex</string>
+  <string>HealthCheck</string>
   <key>CFBundleExecutable</key>
   <string>Pulso</string>
   <key>CFBundleIconFile</key>
-  <string>Cortex.icns</string>
+  <string>HealthCheck.icns</string>
   <key>CFBundleIdentifier</key>
   <string>local.pulso.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>Cortex</string>
+  <string>HealthCheck</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -27,7 +27,7 @@
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>O Cortex usa o Finder para esvaziar a Lixeira somente quando você pede.</string>
+  <string>O HealthCheck usa o Finder para esvaziar a Lixeira somente quando você pede.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

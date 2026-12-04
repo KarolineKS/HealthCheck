@@ -26,6 +26,8 @@ struct SpaceCheckView: View {
     @State private var dockerAllocated: Int64?
     @State private var hasReadDockerDisk = false
     @State private var targetGB = ""
+    @State private var bootUsage: BootDiskUsage?
+    @State private var bootLoaded = false
 
     private var disk: DiskSnapshot { system.disk }
     private var checkpoint: SpaceCheckpoint? { try? JSONDecoder().decode(SpaceCheckpoint.self, from: storedCheckpoint) }
@@ -42,12 +44,17 @@ struct SpaceCheckView: View {
         } content: {
             leadCard
             taskGoalCard
+            BootDiskMapView(usage: bootUsage, loaded: bootLoaded)
             HiddenSpaceCard(selection: $selection)
             StorageMapView()
             evidence
             checkpointCard
         }
         .task { await refresh() }
+        .task {
+            bootUsage = await Task.detached { BootDiskUsage.read() }.value
+            bootLoaded = true
+        }
     }
 
     private var taskGoalCard: some View {
@@ -56,7 +63,7 @@ struct SpaceCheckView: View {
             value.isFinite && (0.1...1_000_000).contains(value) ? Int64(value * 1_000_000_000) : nil
         }
         return Card(title: "Espaço pra continuar", symbol: "arrow.forward.circle", accent: .overview) {
-            Text("Se uma atualização ou exportação pediu um total de espaço livre, informe esse número. O Cortex compara com o espaço medido agora.")
+            Text("Se uma atualização ou exportação pediu um total de espaço livre, informe esse número. O HealthCheck compara com o espaço medido agora.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 TextField("Ex.: 25", text: $targetGB).textFieldStyle(.roundedBorder).frame(maxWidth: 110)
@@ -73,7 +80,7 @@ struct SpaceCheckView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     Text("O espaço medido já atinge o alvo.").font(.headline)
-                    Text("Tente a tarefa de novo. O Cortex não confirma se a atualização ou exportação vai concluir.")
+                    Text("Tente a tarefa de novo. O HealthCheck não confirma se a atualização ou exportação vai concluir.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } else if !normalized.isEmpty && target == nil {
@@ -188,7 +195,7 @@ struct SpaceCheckView: View {
 
     private var checkpointCard: some View {
         Card(title: "Comparar antes e depois", symbol: "clock.arrow.circlepath", accent: .overview) {
-            Text("Guarde uma leitura, revise os arquivos e volte aqui. O Cortex registra só o total e o espaço livre, sem listar nomes de arquivos.")
+            Text("Guarde uma leitura, revise os arquivos e volte aqui. O HealthCheck registra só o total e o espaço livre, sem listar nomes de arquivos.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let checkpoint {

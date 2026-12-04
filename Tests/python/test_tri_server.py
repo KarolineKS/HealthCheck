@@ -1,4 +1,4 @@
-"""Tests for the Tri server's text handling (no model needed): python3 -I Tests/python/test_tri_server.py scripts"""
+"""Tests for the Doc server's text handling (no model needed): python3 -I Tests/python/test_tri_server.py scripts"""
 import io
 import json
 import sys

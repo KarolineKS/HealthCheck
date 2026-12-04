@@ -3,6 +3,9 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--aviso-de-teste") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { TriWatcher.shared.sendTest() }
+        }
         if let capture = CaptureCLI.requested {
             NSApp.setActivationPolicy(.accessory)
             NSApp.windows.forEach { $0.orderOut(nil) }
@@ -21,8 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Closing the window: if the menu bar icon is on, Cortex leaves the Dock and keeps watching from the menu bar
-    /// (Tri's alerts keep working). If the icon is off, closing the window quits for real.
+    /// Closing the window: if the menu bar icon is on, HealthCheck leaves the Dock and keeps watching from the menu bar
+    /// (Doc's alerts keep working). If the icon is off, closing the window quits for real.
     @MainActor static func mainWindowClosed() {
         let menuBar = UserDefaults.standard.object(forKey: "showMenuBarExtra") as? Bool ?? true
         if menuBar {
@@ -56,10 +59,11 @@ struct PulsoApp: App {
 
     init() {
         if CommandLine.arguments.contains("--diagnostico") { DiagnosticsCLI.run() }
+        if CommandLine.arguments.contains("--testar-aviso") { NotificationProbe.run() }
     }
 
     var body: some Scene {
-        Window("Cortex", id: "main") {
+        Window("HealthCheck", id: "main") {
             ContentView()
                 .environment(system)
                 .environment(processes)
@@ -75,7 +79,7 @@ struct PulsoApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(replacing: .appTermination) {
-                Button("Sair do Cortex") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                Button("Sair do HealthCheck") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }
         }
 
@@ -86,7 +90,7 @@ struct PulsoApp: App {
                 .environment(ports)
         } label: {
             MenuBarLabel(navigation: navigation)
-                .environment(system).environment(processes).environment(docker)
+                .environment(system).environment(processes).environment(docker).environment(cleanup)
         }
         .menuBarExtraStyle(.window)
 

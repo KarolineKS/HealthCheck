@@ -23,10 +23,15 @@ struct PhotoDuplicatesView: View {
     @State private var similarReport: PhotoSimilarityReport?
     @State private var error: String?
     @State private var cancelled = false
+    @State private var keepers: [String: URL] = [:]
+    @State private var confirmTrash: [PhotoDuplicateGroup]?
+    @State private var trashing = false
+    @State private var lastTrash: PhotoDuplicateCleaner.Outcome?
+    @State private var collapsed: Set<String> = []
 
     var body: some View {
         Card(title: "Revisar fotos", symbol: "photo.on.rectangle.angled", accent: .cleanup) {
-            Text("Encontre cópias exatas ou compare fotos parecidas em uma pasta tua. Nada é movido, apagado ou enviado.")
+            Text("Encontre cópias exatas ou compare fotos parecidas em uma pasta tua. Nada sai do lugar sem tu confirmar, e o que tu tirar vai para a Lixeira.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -117,6 +122,124 @@ struct PhotoDuplicatesView: View {
             }
         }
         .onDisappear { cancel() }
+        .task {
+            // Screen captures only: `--capturar … --fotos <pasta>` opens a sample folder.
+            let args = CommandLine.arguments
+            if folder == nil, args.contains("--capturar"), let i = args.firstIndex(of: "--fotos"), i + 1 < args.count {
+                let sample = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+                folder = sample
+                start(sample, mode: .exact)
+            }
+        }
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirmTrash != nil }, set: { if !$0 { confirmTrash = nil } }),
+                            titleVisibility: .visible) {
+            Button("Mover para a Lixeira", role: .destructive) {
+                if let groups = confirmTrash { trash(groups) }
+                confirmTrash = nil
+            }
+            Button("Cancelar", role: .cancel) { confirmTrash = nil }
+        } message: {
+            Text("Em cada grupo fica a foto marcada. Antes de mover, o HealthCheck confere de novo, byte a byte, que cada cópia é idêntica a ela. Dá para desfazer logo depois ou recuperar na Lixeira.")
+        }
+    }
+
+    private func keeper(for group: PhotoDuplicateGroup) -> URL? {
+        if let chosen = keepers[group.id], group.files.contains(chosen) { return chosen }
+        return PhotoDuplicateCleaner.suggestedKeeper(group.files)
+    }
+
+    private func copies(_ groups: [PhotoDuplicateGroup]) -> (count: Int, bytes: Int64) {
+        groups.reduce((0, 0)) { ($0.0 + $1.files.count - 1, $0.1 + Int64($1.fileSize) * Int64($1.files.count - 1)) }
+    }
+
+    private var confirmTitle: String {
+        let total = copies(confirmTrash ?? [])
+        return total.count == 1 ? "Mover 1 cópia para a Lixeira?" : "Mover \(total.count) cópias para a Lixeira?"
+    }
+
+    private func bulkTrashBar(_ groups: [PhotoDuplicateGroup]) -> some View {
+        let total = copies(groups)
+        return HStack(spacing: 12) {
+            Image(systemName: "photo.stack").font(.title2).foregroundStyle(Accent.cleanup.start)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(total.count == 1 ? "1 cópia sobrando" : "\(total.count) cópias sobrando")
+                    .font(.callout.weight(.semibold))
+                Text("Fica uma de cada (a marcada com ✓). Libera \(Fmt.disk(total.bytes)).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if trashing { ProgressView().controlSize(.small) }
+            Button {
+                confirmTrash = groups
+            } label: {
+                Label("Apagar as cópias", systemImage: "trash")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .disabled(trashing)
+        }
+        .padding(12)
+        .background(Accent.cleanup.start.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func trashReceipt(_ outcome: PhotoDuplicateCleaner.Outcome) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: outcome.moved.isEmpty ? "exclamationmark.circle" : "checkmark.circle.fill")
+                .foregroundStyle(outcome.moved.isEmpty ? Color.orange : Color.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(outcome.moved.isEmpty ? "Nenhuma cópia foi movida"
+                     : "\(outcome.moved.count) \(outcome.moved.count == 1 ? "cópia foi" : "cópias foram") para a Lixeira · \(Fmt.disk(outcome.bytes)) liberados")
+                    .font(.callout.weight(.semibold))
+                if !outcome.skipped.isEmpty {
+                    Text("\(outcome.skipped.count) ficaram no lugar porque mudaram desde a análise ou não puderam ser movidas.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if !outcome.moved.isEmpty {
+                Button("Desfazer") { undo(outcome) }
+                Button("Abrir Lixeira") {
+                    NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
+                }
+                .buttonStyle(.link)
+            }
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func trash(_ groups: [PhotoDuplicateGroup]) {
+        let plan = groups.compactMap { group in keeper(for: group).map { ($0, group.files) } }
+        trashing = true
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) {
+                plan.reduce(into: PhotoDuplicateCleaner.Outcome()) { total, item in
+                    let result = PhotoDuplicateCleaner.trashCopies(keeping: item.0, copies: item.1)
+                    total.moved += result.moved
+                    total.skipped += result.skipped
+                }
+            }.value
+            trashing = false
+            lastTrash = outcome
+            removeFromReport(Set(outcome.moved.map(\.original)))
+        }
+    }
+
+    private func undo(_ outcome: PhotoDuplicateCleaner.Outcome) {
+        PhotoDuplicateCleaner.undo(outcome.moved)
+        lastTrash = nil
+        if let folder { start(folder, mode: .exact) }
+    }
+
+    private func removeFromReport(_ gone: Set<URL>) {
+        guard let report = exactReport, !gone.isEmpty else { return }
+        let groups = report.groups.compactMap { group -> PhotoDuplicateGroup? in
+            let left = group.files.filter { !gone.contains($0) }
+            guard left.count > 1 else { return nil }
+            return PhotoDuplicateGroup(id: group.id, fileSize: group.fileSize, files: left, preview: group.preview)
+        }
+        exactReport = PhotoDuplicateReport(groups: groups, eligible: report.eligible - gone.count, checked: report.checked,
+                                           skipped: report.skipped, reachedLimit: report.reachedLimit)
     }
 
     private var hasResult: Bool {
@@ -154,6 +277,8 @@ struct PhotoDuplicatesView: View {
                 Text("\(report.checked) arquivos de tamanhos iguais conferidos pelo conteúdo.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let lastTrash { trashReceipt(lastTrash) }
+            if !report.groups.isEmpty { bulkTrashBar(report.groups) }
             ForEach(Array(report.groups.prefix(30).enumerated()), id: \.element.id) { index, group in
                 duplicateGroup(group, index: index)
             }
@@ -165,16 +290,34 @@ struct PhotoDuplicatesView: View {
     }
 
     private func duplicateGroup(_ group: PhotoDuplicateGroup, index: Int) -> some View {
-        DisclosureGroup {
+        // The first three groups start open so the keep/trash marks are visible right away.
+        DisclosureGroup(isExpanded: Binding(get: { index < 3 ? !collapsed.contains(group.id) : collapsed.contains(group.id) },
+                                            set: { open in
+                                                if (index < 3) != open { collapsed.insert(group.id) } else { collapsed.remove(group.id) }
+                                            })) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(group.files.prefix(40), id: \.self) { file in
+                    let keep = keeper(for: group) == file
                     HStack {
+                        Button {
+                            keepers[group.id] = file
+                        } label: {
+                            Image(systemName: keep ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(keep ? Color.green : Color.secondary)
+                                .font(.title3)
+                        }
+                        .buttonStyle(.plain)
+                        .help(keep ? "Esta fica" : "Manter esta no lugar das outras")
+                        .accessibilityLabel(keep ? "\(file.lastPathComponent) fica" : "Manter \(file.lastPathComponent)")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file.lastPathComponent).font(.callout).lineLimit(1)
                             Text(Fmt.shortPath(file.deletingLastPathComponent().path))
                                 .font(.caption).foregroundStyle(.secondary).truncationMode(.middle).lineLimit(1)
                         }
                         Spacer()
+                        Text(keep ? "Fica" : "Vai para a Lixeira")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(keep ? Color.green : Color.secondary)
                         Button {
                             NSWorkspace.shared.activateFileViewerSelecting([file])
                         } label: {
@@ -188,6 +331,14 @@ struct PhotoDuplicatesView: View {
                     Text("Mostrando 40 arquivos. Escolha uma subpasta pra revisar os demais.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                Button {
+                    confirmTrash = [group]
+                } label: {
+                    Label(group.files.count == 2 ? "Mover a cópia deste grupo para a Lixeira" : "Mover as \(group.files.count - 1) cópias deste grupo para a Lixeira", systemImage: "trash")
+                }
+                .buttonStyle(.bordered)
+                .disabled(trashing)
+                .padding(.top, 4)
             }
             .padding(.top, 8)
         } label: {
@@ -207,7 +358,7 @@ struct PhotoDuplicatesView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Grupo \(index + 1) · \(group.files.count) arquivos idênticos")
                         .font(.callout.weight(.semibold))
-                    Text("\(Fmt.disk(Int64(group.fileSize))) por arquivo")
+                    Text("\(Fmt.disk(Int64(group.fileSize))) por arquivo · fica \(keeper(for: group)?.lastPathComponent ?? "—")")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -223,6 +374,7 @@ struct PhotoDuplicatesView: View {
 
     private func start(_ folder: URL, mode: Mode) {
         error = nil
+        keepers = [:]
         cancelled = false
         let token = UUID()
         request = token

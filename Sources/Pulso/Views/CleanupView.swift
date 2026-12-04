@@ -28,6 +28,7 @@ struct CleanupView: View {
             } content: {
                 diskCard
                 PhotoDuplicatesView()
+                AppCacheView()
                 if let message = store.message {
                     Banner(text: message) { store.message = nil }
                 }
@@ -69,7 +70,7 @@ struct CleanupView: View {
                 }
             }
         } message: {
-            Text("Não dá para desfazer. O Cortex vai medir a variação de espaço livre após a operação. Prefira “Mover para a Lixeira” se tiver dúvida.")
+            Text("Não dá para desfazer. O HealthCheck vai medir a variação de espaço livre após a operação. Prefira “Mover para a Lixeira” se tiver dúvida.")
         }
         .confirmationDialog("Esvaziar a Lixeira?", isPresented: $confirmEmptyTrash) {
             Button("Esvaziar \(Fmt.disk(store.trashSize))", role: .destructive) {
@@ -79,7 +80,7 @@ struct CleanupView: View {
                 }
             }
         } message: {
-            Text("Tudo o que está na Lixeira — inclusive o que você jogou lá fora do Cortex — será apagado para sempre.")
+            Text("Tudo o que está na Lixeira — inclusive o que você jogou lá fora do HealthCheck — será apagado para sempre.")
         }
     }
 
@@ -173,7 +174,7 @@ struct CleanupView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if receipt.action == .trash {
-                Text("Os itens movidos continuam na Lixeira. Confira o Histórico para restaurar os que o Cortex registrou.")
+                Text("Os itens movidos continuam na Lixeira. Confira o Histórico para restaurar os que o HealthCheck registrou.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
@@ -204,7 +205,7 @@ struct CleanupView: View {
     private var historyCard: some View {
         Card(title: "Histórico", symbol: "clock.arrow.circlepath", accent: .cleanup) {
             if store.history.isEmpty {
-                Text("Nada movido para a Lixeira pelo Cortex ainda.").font(.callout).foregroundStyle(.secondary)
+                Text("Nada movido para a Lixeira pelo HealthCheck ainda.").font(.callout).foregroundStyle(.secondary)
             }
             ForEach(store.history.prefix(30)) { record in
                 HStack(spacing: 10) {

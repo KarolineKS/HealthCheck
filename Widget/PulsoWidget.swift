@@ -85,19 +85,31 @@ struct Vitals {
 struct VitalsEntry: TimelineEntry {
     let date: Date
     let vitals: Vitals
+    /// Health score, problems and Doc's advice written by the app (nil when the app hasn't run lately).
+    var snapshot: WidgetSnapshot? = nil
+}
+
+/// The real home folder (inside the sandbox, NSHomeDirectory() points at the widget's own container).
+func realHome() -> String {
+    if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir { return String(cString: dir) }
+    return NSHomeDirectory()
 }
 
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> VitalsEntry {
         VitalsEntry(date: .now, vitals: Vitals(cpu: 23, memoryUsed: 11e9, memoryTotal: 18e9, swap: 1e9, pressure: 1,
-                                               diskFree: 120e9, diskTotal: 500e9, battery: 82, charging: false))
+                                               diskFree: 120e9, diskTotal: 500e9, battery: 82, charging: false, chipTemp: 52),
+                    snapshot: WidgetSnapshot(date: .now, score: 92, headline: "Tudo certo", issues: [
+                        .init(level: 1, title: "Cache de apps pode ser revisado")], advice: nil, chipTemperature: 52, fansIdle: true))
     }
     func getSnapshot(in context: Context, completion: @escaping (VitalsEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : VitalsEntry(date: .now, vitals: .read()))
+        completion(context.isPreview ? placeholder(in: context) : current())
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<VitalsEntry>) -> Void) {
-        let entry = VitalsEntry(date: .now, vitals: .read())
-        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(5 * 60))))
+        completion(Timeline(entries: [current()], policy: .after(.now.addingTimeInterval(5 * 60))))
+    }
+    private func current() -> VitalsEntry {
+        VitalsEntry(date: .now, vitals: .read(), snapshot: WidgetSnapshot.load(home: realHome()))
     }
 }
 
@@ -153,30 +165,43 @@ struct PulsoWidgetView: View {
     private var family: WidgetFamily { familyOverride ?? systemFamily }
 
     private var v: Vitals { entry.vitals }
+    private var snap: WidgetSnapshot? { entry.snapshot }
     private var diskUsed: Double { v.diskTotal > 0 ? 1 - v.diskFree / v.diskTotal : 0 }
     private var diskFreePct: Double { 1 - diskUsed }
+    private var memoryFraction: Double { v.memoryTotal > 0 ? v.memoryUsed / v.memoryTotal : 0 }
 
-    private var status: (title: String, detail: String, color: Color) {
-        if let b = v.battery, b <= 10, !v.charging { return ("Bateria em \(b)%", "Conecte o carregador", .coral) }
-        if diskFreePct < 0.06 { return ("Disco quase cheio", "Só \(gb(v.diskFree)) livres", .coral) }
-        if v.pressure >= 4 { return ("Memória no limite", "Feche apps pesados", .coral) }
-        if v.thermal == .serious || v.thermal == .critical { return ("Mac quente", "Reduzindo a velocidade", .coral) }
-        if v.pressure >= 2 { return ("Memória apertada", "\(ram(v.swap)) de swap no disco", .amber) }
-        if diskFreePct < 0.12 { return ("Pouco espaço", "\(gb(v.diskFree)) livres", .amber) }
-        if v.cpu > 85 { return ("CPU ocupada", "\(Int(v.cpu))% em uso", .amber) }
-        return ("Tudo certo", "Nada pedindo atenção", .pulse)
+    /// Live status from the widget's own readings, used when the app hasn't written a summary.
+    private var liveStatus: (title: String, color: Color) {
+        if let b = v.battery, b <= 10, !v.charging { return ("Bateria em \(b)%", .coral) }
+        if diskFreePct < 0.06 { return ("Disco quase cheio", .coral) }
+        if v.pressure >= 4 { return ("Memória no limite", .coral) }
+        if v.thermal == .serious || v.thermal == .critical { return ("Mac quente", .coral) }
+        if v.pressure >= 2 { return ("Memória apertada", .amber) }
+        if diskFreePct < 0.12 { return ("Pouco espaço", .amber) }
+        return ("Tudo certo", .pulse)
     }
 
+    private var score: Int? { snap?.score }
+    private var tone: Color {
+        if let score { return score >= 80 ? .pulse : score >= 55 ? .amber : .coral }
+        return liveStatus.color
+    }
+    private var headline: String { snap?.headline ?? liveStatus.title }
+    private func levelColor(_ level: Int) -> Color { level >= 3 ? .coral : level == 2 ? .amber : .sky }
+
+    private var temperature: Double? { snap?.chipTemperature ?? v.chipTemp }
     private var tempText: String {
-        if let t = v.chipTemp { return "\(Int(t))°" }
+        if let t = temperature { return "\(Int(t.rounded()))°" }
         switch v.thermal {
         case .nominal: return "ok"
         case .fair: return "morno"
         default: return "quente"
         }
     }
-    private var tempFraction: Double { v.chipTemp.map { min(1, max(0, ($0 - 30) / 75)) } ?? (v.thermal == .nominal ? 0.3 : v.thermal == .fair ? 0.6 : 0.95) }
-    private var tempColor: Color { (v.chipTemp ?? 0) >= 95 || v.thermal == .serious || v.thermal == .critical ? .coral : (v.chipTemp ?? 0) >= 85 ? .amber : .pulse }
+    private var tempColor: Color {
+        if v.thermal == .serious || v.thermal == .critical || (temperature ?? 0) >= 95 { return .coral }
+        return (temperature ?? 0) >= 85 ? .amber : .pulse
+    }
 
     var body: some View {
         Group {
@@ -188,37 +213,83 @@ struct PulsoWidgetView: View {
         }
         .containerBackground(for: .widget) {
             ZStack {
-                LinearGradient(colors: [Color(red: 0.07, green: 0.13, blue: 0.11), Color(red: 0.03, green: 0.07, blue: 0.06)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [status.color.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: 220)
+                LinearGradient(colors: [Color(red: 0.05, green: 0.22, blue: 0.19), Color(red: 0.02, green: 0.11, blue: 0.10)],
+                               startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [tone.opacity(0.28), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
             }
         }
         .environment(\.colorScheme, .dark)
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "waveform.path.ecg").font(.caption.weight(.bold)).foregroundStyle(status.color)
-            Text(status.title).font(.caption.weight(.semibold)).foregroundStyle(status.color).lineLimit(1)
-            Spacer(minLength: 0)
+    // MARK: Pieces
+
+    private var brand: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "waveform.path.ecg").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.pulse)
+            Text("HealthCheck").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
         }
     }
 
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            Grid(horizontalSpacing: 10, verticalSpacing: 8) {
-                GridRow {
-                    Ring(value: v.cpu / 100, label: "CPU", text: "\(Int(v.cpu))%", color: .pulse)
-                    Ring(value: v.memoryUsed / v.memoryTotal, label: "RAM", text: "\(Int(v.memoryUsed / v.memoryTotal * 100))%",
-                         color: v.pressure >= 2 ? .amber : .violet)
-                }
-                GridRow {
-                    Ring(value: diskUsed, label: "Livre", text: gbShort(v.diskFree), color: diskFreePct < 0.1 ? .coral : .sky)
-                    if let b = v.battery {
-                        Ring(value: Double(b) / 100, label: v.charging ? "Carregando" : "Bateria", text: "\(b)%", color: b < 20 ? .coral : .amber)
-                    } else {
-                        Ring(value: tempFraction, label: "Temp.", text: tempText, color: tempColor)
+    private func scoreRing(size: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.1), lineWidth: size * 0.1)
+            Circle().trim(from: 0, to: CGFloat(score ?? 0) / 100)
+                .stroke(tone, style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text(score.map(String.init) ?? "–").font(.system(size: size * 0.34, weight: .bold, design: .rounded)).monospacedDigit()
+                Text("saúde").font(.system(size: max(8, size * 0.12), weight: .medium)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func issueRow(_ issue: WidgetSnapshot.Issue) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(levelColor(issue.level)).frame(width: 6, height: 6)
+            Text(issue.title).font(.caption).lineLimit(1)
+        }
+    }
+
+    private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(color)
+            Text(label).font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var stats: some View {
+        HStack(spacing: 6) {
+            stat("CPU", "\(Int(v.cpu))%", v.cpu > 85 ? .amber : .white)
+            stat("RAM", ramShort(v.memoryUsed), v.pressure >= 2 ? .amber : .white)
+            stat("Livre", gbShort(v.diskFree), diskFreePct < 0.1 ? .coral : .white)
+            stat("Chip", tempText, tempColor == .pulse ? .white : tempColor)
+            if let b = v.battery { stat(v.charging ? "Carga" : "Bateria", "\(b)%", b < 20 ? .coral : .white) }
+        }
+    }
+
+    // MARK: Sizes
+
+    @ViewBuilder private var small: some View {
+        if snap != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                brand
+                HStack { Spacer(); scoreRing(size: 74); Spacer() }
+                Text(headline).font(.system(size: 12, weight: .semibold)).foregroundStyle(tone).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(headline).font(.caption.weight(.semibold)).foregroundStyle(tone).lineLimit(1)
+                Grid(horizontalSpacing: 10, verticalSpacing: 8) {
+                    GridRow {
+                        Ring(value: v.cpu / 100, label: "CPU", text: "\(Int(v.cpu))%", color: .pulse)
+                        Ring(value: memoryFraction, label: "RAM", text: "\(Int(memoryFraction * 100))%", color: v.pressure >= 2 ? .amber : .violet)
+                    }
+                    GridRow {
+                        Ring(value: diskUsed, label: "Livre", text: gbShort(v.diskFree), color: diskFreePct < 0.1 ? .coral : .sky)
+                        Ring(value: min(1, max(0, ((temperature ?? 45) - 30) / 75)), label: "Chip", text: tempText, color: tempColor)
                     }
                 }
             }
@@ -227,46 +298,60 @@ struct PulsoWidgetView: View {
 
     private var medium: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                header
-                Text(entry.date.formatted(date: .omitted, time: .shortened)).font(.caption2).foregroundStyle(.tertiary)
-            }
-            HStack(spacing: 12) {
-                Ring(value: v.cpu / 100, label: "CPU", text: "\(Int(v.cpu))%", color: .pulse, size: 50)
-                Ring(value: v.memoryUsed / v.memoryTotal, label: "RAM", text: ramShort(v.memoryUsed), color: v.pressure >= 2 ? .amber : .violet, size: 50)
-                Ring(value: diskUsed, label: "Disco livre", text: gbShort(v.diskFree), color: diskFreePct < 0.1 ? .coral : .sky, size: 50)
-                Ring(value: tempFraction, label: "Chip", text: tempText, color: tempColor, size: 50)
-                if let b = v.battery {
-                    Ring(value: Double(b) / 100, label: v.charging ? "Carregando" : "Bateria", text: "\(b)%", color: b < 20 ? .coral : .amber, size: 50)
+            HStack(spacing: 14) {
+                if snap != nil { scoreRing(size: 70) }
+                VStack(alignment: .leading, spacing: 5) {
+                    brand
+                    Text(headline).font(.system(size: 15, weight: .semibold)).foregroundStyle(tone).lineLimit(1)
+                    if let issues = snap?.issues, !issues.isEmpty {
+                        ForEach(Array(issues.prefix(2).enumerated()), id: \.offset) { _, issue in issueRow(issue) }
+                    } else {
+                        Text(snap == nil ? "Abra o HealthCheck para o diagnóstico completo." : "Nada pedindo atenção agora.")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
                 }
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity)
-            Text(status.detail + (v.swap > 2e9 && v.pressure < 2 ? " · \(ram(v.swap)) de swap" : ""))
-                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Divider().overlay(.white.opacity(0.08))
+            stats
         }
     }
 
     private var large: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                header
-                Text("Atualizado \(entry.date.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                brand
+                Spacer()
+                Text(entry.date.formatted(date: .omitted, time: .shortened)).font(.caption2).foregroundStyle(.tertiary)
             }
-            Text(status.detail).font(.title3.weight(.semibold))
-            HStack(spacing: 14) {
-                Ring(value: v.cpu / 100, label: "CPU", text: "\(Int(v.cpu))%", color: .pulse, size: 64)
-                Ring(value: v.memoryUsed / v.memoryTotal, label: "RAM", text: ramShort(v.memoryUsed), color: v.pressure >= 2 ? .amber : .violet, size: 64)
-                Ring(value: tempFraction, label: "Chip", text: tempText, color: tempColor, size: 64)
+            HStack(spacing: 16) {
+                scoreRing(size: 84)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headline).font(.title3.weight(.semibold)).foregroundStyle(tone).lineLimit(2)
+                    if let advice = snap?.advice {
+                        (Text("Doc: ").fontWeight(.semibold) + Text(advice))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    } else if snap == nil {
+                        Text("Abra o HealthCheck para ver a nota e o que fazer.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity)
-            VStack(spacing: 9) {
-                line("Memória", "\(ram(v.memoryUsed)) de \(ram(v.memoryTotal))", v.memoryUsed / v.memoryTotal, v.pressure >= 2 ? .amber : .violet)
-                line("Swap (disco como RAM)", ram(v.swap), min(1, v.swap / 8e9), .amber)
+            if let issues = snap?.issues, !issues.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(issues.prefix(3).enumerated()), id: \.offset) { _, issue in issueRow(issue) }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+            }
+            VStack(spacing: 8) {
+                line("Memória", "\(ram(v.memoryUsed)) de \(ram(v.memoryTotal))", memoryFraction, v.pressure >= 2 ? .amber : .violet)
                 line("Disco", "\(gb(v.diskFree)) livres de \(gb(v.diskTotal))", diskUsed, diskFreePct < 0.1 ? .coral : .sky)
+                line("Chip", temperature.map { "\(Int($0.rounded())) °C" + ((snap?.fansIdle ?? false) ? " · ventoinhas no mínimo" : "") } ?? tempText,
+                     min(1, max(0, ((temperature ?? 45) - 30) / 75)), tempColor)
                 if let b = v.battery { line(v.charging ? "Bateria · carregando" : "Bateria", "\(b)%", Double(b) / 100, b < 20 ? .coral : .amber) }
             }
             Spacer(minLength: 0)
-            Text("Abra o Cortex para ver o que fazer.").font(.caption2).foregroundStyle(.tertiary)
         }
     }
 
@@ -322,8 +407,8 @@ func gbShort(_ bytes: Double) -> String {
 struct PulsoWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "PulsoVitals", provider: Provider()) { PulsoWidgetView(entry: $0) }
-            .configurationDisplayName("Cortex")
-            .description("Saúde do teu Mac: CPU, memória, disco, temperatura e bateria.")
+            .configurationDisplayName("HealthCheck")
+            .description("Nota de saúde, o que precisa de atenção e os sinais vitais do teu Mac.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

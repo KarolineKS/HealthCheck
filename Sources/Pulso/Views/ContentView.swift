@@ -1,15 +1,16 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case overview, tri, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
+    case overview, tri, tips, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .overview: "Visão geral"
-        case .tri: "Tri · Assistente"
-        case .checkup: "Check-up"
+        case .tri: "Doc · Assistente"
+        case .tips: "Dicas"
+        case .checkup: "Diagnóstico"
         case .startup: "Itens de início"
         case .spaceCheck: "Raio-X de espaço"
         case .cpu: "CPU"
@@ -28,8 +29,9 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
-        case .tri: "triangle"
-        case .checkup: "stethoscope"
+        case .tri: "stethoscope"
+        case .tips: "lightbulb"
+        case .checkup: "heart.text.square"
         case .startup: "power"
         case .spaceCheck: "viewfinder"
         case .cpu: "cpu"
@@ -47,7 +49,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
 
     var accent: Accent {
         switch self {
-        case .overview, .spaceCheck, .tri, .checkup: .overview
+        case .overview, .spaceCheck, .tri, .tips, .checkup: .overview
         case .cpu: .cpu
         case .temperature: .gpu
         case .gpu: .gpu
@@ -74,7 +76,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: Binding<Pane?>(get: { capturePane ?? selection }, set: { if let value = $0 { selection = value } })) {
                 SwiftUI.Section("Começar") {
-                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup]) { row($0) }
+                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips]) { row($0) }
                 }
                 SwiftUI.Section("Seu Mac") {
                     ForEach([Pane.battery, .windows, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
@@ -92,7 +94,7 @@ struct ContentView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         SettingsLink { Label("Ajustes", systemImage: "gearshape") }
-                            .help("Ajustes do Cortex")
+                            .help("Ajustes do HealthCheck")
                     }
                 }
         }
@@ -159,6 +161,7 @@ struct ContentView: View {
         switch capturePane ?? selection {
         case .overview: OverviewView(selection: $selection)
         case .tri: TriView(selection: $selection)
+        case .tips: TriTipsView(selection: $selection)
         case .checkup: CheckupView(selection: $selection)
         case .startup: StartupItemsView()
         case .spaceCheck: SpaceCheckView(selection: $selection)

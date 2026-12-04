@@ -7,6 +7,7 @@ struct MenuBarLabel: View {
     @Environment(SystemMonitor.self) private var system
     @Environment(ProcessStore.self) private var processes
     @Environment(DockerStore.self) private var docker
+    @Environment(CleanupStore.self) private var cleanup
     @Environment(\.openWindow) private var openWindow
     @AppStorage("menuBarShowsCPU") private var showsCPU = true
 
@@ -20,7 +21,7 @@ struct MenuBarLabel: View {
             }
         }
         .task {
-            // The menu bar label lives as long as the app, so Tri watches even with the window closed.
+            // The menu bar label lives as long as the app, so Doc watches even with the window closed.
             guard CaptureCLI.requested == nil, Bundle.main.bundleIdentifier != nil else { return }
             let watcher = TriWatcher.shared
             watcher.open = { [navigation, openWindow] question in
@@ -31,6 +32,7 @@ struct MenuBarLabel: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
             watcher.start(system: system, processes: processes, docker: docker)
+            WidgetBridge.start(.init(system: system, processes: processes, docker: docker, cleanup: cleanup))
             DesktopWidget.shared.restore(system: system)
             Task { await docker.refresh() }
         }
@@ -63,7 +65,7 @@ struct MenuBarPanel: View {
             HStack(spacing: 9) {
                 IconBadge(symbol: "waveform.path.ecg", accent: .overview, size: 29)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Cortex").font(.headline)
+                    Text("HealthCheck").font(.headline)
                     Text(system.machine.chip).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -100,7 +102,7 @@ struct MenuBarPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Abre a seção Rede no Cortex")
+            .accessibilityHint("Abre a seção Rede no HealthCheck")
 
             Divider()
 
@@ -113,7 +115,7 @@ struct MenuBarPanel: View {
                         Image(systemName: "triangle.fill").foregroundStyle(Color(hex: 0xE8A33D)).font(.caption)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.title).font(.callout.weight(.semibold))
-                            Text("Aviso do Tri · \(alert.date.formatted(date: .omitted, time: .shortened)) · clique para conversar")
+                            Text("Aviso do Doc · \(alert.date.formatted(date: .omitted, time: .shortened)) · clique para conversar")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
@@ -124,7 +126,7 @@ struct MenuBarPanel: View {
                 .buttonStyle(.plain)
             }
             HStack(spacing: 12) {
-                Button("Abrir o Cortex") { navigate(.overview) }
+                Button("Abrir o HealthCheck") { navigate(.overview) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 Spacer()
@@ -139,8 +141,8 @@ struct MenuBarPanel: View {
                     .accessibilityLabel("Ajustes")
                 Button { NSApp.terminate(nil) } label: { Label("Sair", systemImage: "power") }
                     .buttonStyle(.bordered).controlSize(.small)
-                    .help("Sair do Cortex")
-                    .accessibilityLabel("Sair do Cortex")
+                    .help("Sair do HealthCheck")
+                    .accessibilityLabel("Sair do HealthCheck")
             }
         }
         .padding(15)
@@ -223,7 +225,7 @@ struct MenuBarPanel: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .accessibilityHint("Abre esta seção no Cortex")
+        .accessibilityHint("Abre esta seção no HealthCheck")
     }
 }
 
@@ -245,7 +247,7 @@ struct SettingsView: View {
                             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                             loginError = nil
                         } catch {
-                            loginError = "Funciona quando o Cortex está em /Applications. (\(error.localizedDescription))"
+                            loginError = "Funciona quando o HealthCheck está em /Applications. (\(error.localizedDescription))"
                             launchAtLogin = SMAppService.mainApp.status == .enabled
                         }
                     }
@@ -253,8 +255,8 @@ struct SettingsView: View {
                     Text(loginError).font(.caption).foregroundStyle(.orange)
                 }
                 Toggle("Mostrar na barra de menus", isOn: $showMenuBarExtra)
-                Text(showMenuBarExtra ? "Fechar a janela deixa o Cortex só na barra de menus, vigiando. Para sair de vez: ⌘Q ou o botão ⏻ no menu."
-                                      : "Fechar a janela encerra o Cortex.")
+                Text(showMenuBarExtra ? "Fechar a janela deixa o HealthCheck só na barra de menus, vigiando. Para sair de vez: ⌘Q ou o botão ⏻ no menu."
+                                      : "Fechar a janela encerra o HealthCheck.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Na barra de menus", selection: $menuBarShowsCPU) {
                     Text("Só o ícone").tag(false)
@@ -262,7 +264,7 @@ struct SettingsView: View {
                 }
                 .disabled(!showMenuBarExtra)
             }
-            SwiftUI.Section("Tri de olho no Mac") {
+            SwiftUI.Section("Doc de olho no Mac") {
                 Toggle("Me avisar quando algo sair do normal", isOn: $triAlerts)
                 Text("Disco quase cheio, memória no limite por 3 min, app pesado por 5 min, Mac quente, bateria baixa, Docker travado. Cada aviso se repete no máximo a cada algumas horas.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -270,7 +272,7 @@ struct SettingsView: View {
                     .disabled(!triAlerts)
             }
             SwiftUI.Section("Widget de mesa") {
-                Toggle("Mostrar o Cortex na mesa", isOn: Binding(get: { DesktopWidget.shared.isShown },
+                Toggle("Mostrar o HealthCheck na mesa", isOn: Binding(get: { DesktopWidget.shared.isShown },
                                                                set: { DesktopWidget.shared.set($0, system: system) }))
                 Text("Um painel pequeno fixo na mesa (atrás das janelas), com CPU, memória, disco e bateria. Arraste para posicionar.")
                     .font(.caption).foregroundStyle(.secondary)

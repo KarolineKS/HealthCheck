@@ -128,7 +128,7 @@ struct DockerView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 7) {
                     Text("O Docker não respondeu").font(.headline)
-                    Text("O Cortex não conseguiu medir o que pode ser limpo. Você pode ver os critérios abaixo; as ações de limpeza ficam bloqueadas até o motor responder.")
+                    Text("O HealthCheck não conseguiu medir o que pode ser limpo. Você pode ver os critérios abaixo; as ações de limpeza ficam bloqueadas até o motor responder.")
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let size = docker.diskImageSize {
