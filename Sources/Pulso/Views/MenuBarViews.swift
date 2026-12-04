@@ -234,6 +234,7 @@ struct SettingsView: View {
     @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
     @AppStorage("menuBarShowsCPU") private var menuBarShowsCPU = true
     @AppStorage("triAlerts") private var triAlerts = true
+    @AppStorage("showDeveloperTools") private var showDeveloperTools = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -285,6 +286,11 @@ struct SettingsView: View {
                     Text("5 segundos").tag(5.0)
                 }
                 Text("Intervalos maiores gastam menos bateria.").font(.caption).foregroundStyle(.secondary)
+            }
+            SwiftUI.Section("Para quem programa") {
+                Toggle("Mostrar Rede e Docker na barra lateral", isOn: $showDeveloperTools)
+                Text("Portas de rede e contêineres. Quem não programa pode deixar desligado.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             SwiftUI.Section("Permissões") {
                 LabeledContent("Acesso total ao disco") {
