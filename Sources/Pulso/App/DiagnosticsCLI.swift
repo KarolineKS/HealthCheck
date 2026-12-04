@@ -1,7 +1,7 @@
 import Foundation
 import AppKit
 
-/// `Checkup --diagnostico`: prints the diagnóstico readings in the terminal and exits (for testing).
+/// `HealthCheck --diagnostico`: prints the diagnóstico readings in the terminal and exits (for testing).
 enum DiagnosticsCLI {
     static func run() -> Never {
         let done = DispatchSemaphore(value: 0)
@@ -45,7 +45,7 @@ enum DiagnosticsCLI {
     /// Creates a harmless agent (/usr/bin/true), turns it off and on with the app's own code, then removes it.
     static func startupToggleTest() async {
         print("TESTE LIGA/DESLIGA:")
-        let label = "local.checkup.teste-inicio"
+        let label = "local.healthcheck.teste-inicio"
         let path = NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist"
         let plist: [String: Any] = ["Label": label, "ProgramArguments": ["/usr/bin/true"], "RunAtLoad": false]
         let data = try! PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)

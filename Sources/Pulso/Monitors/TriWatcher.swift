@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Doc keeps an eye on the Mac while Checkup is open (even only in the menu bar) and sends a notification when
+/// Doc keeps an eye on the Mac while HealthCheck is open (even only in the menu bar) and sends a notification when
 /// something goes wrong. Each kind of alert has a cool-down so it never nags. Clicking opens Doc on that problem.
 @Observable @MainActor
 final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {

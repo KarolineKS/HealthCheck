@@ -110,7 +110,7 @@ struct CheckupView: View {
             }
             let problems = store.problems
             if store.lastRun != nil && problems.isEmpty {
-                Card { EmptyState(symbol: "checkmark.seal.fill", title: "Nada preocupante agora", message: "O teu Mac está saudável nas leituras do Checkup.") }
+                Card { EmptyState(symbol: "checkmark.seal.fill", title: "Nada preocupante agora", message: "O teu Mac está saudável nas leituras do HealthCheck.") }
             }
             ForEach(problems) { finding in FindingCard(finding: finding, selection: $selection) }
             let good = store.findings.filter { $0.level == .good }
@@ -304,7 +304,7 @@ struct StartupItemsView: View {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 26, height: 26)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(app.name).font(.callout.weight(.medium))
-                            Text(app.enabled ? "Abre ao ligar o Mac" : "Desligado pelo Checkup").font(.caption).foregroundStyle(.secondary)
+                            Text(app.enabled ? "Abre ao ligar o Mac" : "Desligado pelo HealthCheck").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Toggle("", isOn: Binding(get: { app.enabled }, set: { setApp(app, $0) }))
@@ -317,7 +317,7 @@ struct StartupItemsView: View {
             } else if loading {
                 ProgressView("Lendo os itens…").controlSize(.small)
             } else {
-                Text("Para ligar e desligar apps aqui, o Checkup precisa da tua permissão para controlar os “Eventos do Sistema”. O macOS pergunta uma vez.")
+                Text("Para ligar e desligar apps aqui, o HealthCheck precisa da tua permissão para controlar os “Eventos do Sistema”. O macOS pergunta uma vez.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Tentar de novo") { Task { apps = await StartupControl.loginApps() } }

@@ -139,7 +139,7 @@ struct PhotoDuplicatesView: View {
             }
             Button("Cancelar", role: .cancel) { confirmTrash = nil }
         } message: {
-            Text("Em cada grupo fica a foto marcada. Antes de mover, o Checkup confere de novo, byte a byte, que cada cópia é idêntica a ela. Dá para desfazer logo depois ou recuperar na Lixeira.")
+            Text("Em cada grupo fica a foto marcada. Antes de mover, o HealthCheck confere de novo, byte a byte, que cada cópia é idêntica a ela. Dá para desfazer logo depois ou recuperar na Lixeira.")
         }
     }
 

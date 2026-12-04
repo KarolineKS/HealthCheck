@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// `Checkup --testar-aviso` (run from inside the .app): asks for notification permission, sends one alert and
+/// `HealthCheck --testar-aviso` (run from inside the .app): asks for notification permission, sends one alert and
 /// prints what macOS answered. Used to find out why alerts don't show up.
 enum NotificationProbe {
     static func run() -> Never {
