@@ -58,7 +58,7 @@ struct DesktopWidgetView: View {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
                     .resizable().scaledToFit().frame(width: 23, height: 23)
                     .accessibilityHidden(true)
-                Text("Checkup").font(.headline)
+                Text("HealthCheck").font(.headline)
                 Spacer()
                 Text(statusText).font(.caption.weight(.semibold)).foregroundStyle(statusColor)
             }

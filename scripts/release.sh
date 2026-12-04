@@ -23,8 +23,8 @@ work="$(mktemp -d "$root/dist/releases/.release-$version.XXXXXX")"
 trap 'if [[ -d "$work" ]]; then printf "Artefatos de diagnóstico: %s\n" "$work" >&2; fi' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-app="$work/Checkup.app"
-dmg="$work/Checkup-$version.dmg"
+app="$work/HealthCheck.app"
+dmg="$work/HealthCheck-$version.dmg"
 "$root/scripts/build-app.sh" "$version" "$build" "$app"
 /usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Release.entitlements" "$app"
 /usr/bin/codesign --verify --strict "$app"
@@ -52,9 +52,9 @@ cat "$submission"
 /usr/bin/xcrun stapler validate "$dmg"
 /usr/bin/codesign --verify --strict "$dmg"
 /usr/bin/spctl --assess --type open --context context:primary-signature --verbose "$dmg"
-(cd "$work" && /usr/bin/shasum -a 256 "Checkup-$version.dmg" > SHA256SUMS)
+(cd "$work" && /usr/bin/shasum -a 256 "HealthCheck-$version.dmg" > SHA256SUMS)
 # Only the DMG carries the stapled ticket; do not package the raw app separately.
 rm -rf "$app"
 [[ ! -e "$dest" && ! -L "$dest" ]] || { echo "A versão já existe: $dest" >&2; exit 1; }
 mv "$work" "$dest"
-printf 'DMG assinado e notarizado: %s/Checkup-%s.dmg\n' "$dest" "$version"
+printf 'DMG assinado e notarizado: %s/HealthCheck-%s.dmg\n' "$dest" "$version"

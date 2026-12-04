@@ -153,7 +153,7 @@ struct ProcessesView: View {
                 } else {
                     groupCard("CPU alta por pelo menos 10 s", icon: "waveform.path", processes: Array(sustained.prefix(5)),
                               empty: source.isEmpty ? "Aguardando a primeira leitura." :
-                                  "Nenhum processo foi destacado. O Checkup não trata picos isolados como atividade sustentada.",
+                                  "Nenhum processo foi destacado. O HealthCheck não trata picos isolados como atividade sustentada.",
                               known: portsByPID)
                     groupCard("Apps com mais memória em uso", icon: "memorychip", processes: Array(apps.prefix(5)),
                               empty: "Nenhum app com janela foi identificado nesta leitura.", known: portsByPID)

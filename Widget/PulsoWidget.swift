@@ -266,7 +266,7 @@ struct PulsoWidgetView: View {
                 if let b = v.battery { line(v.charging ? "Bateria · carregando" : "Bateria", "\(b)%", Double(b) / 100, b < 20 ? .coral : .amber) }
             }
             Spacer(minLength: 0)
-            Text("Abra o Checkup para ver o que fazer.").font(.caption2).foregroundStyle(.tertiary)
+            Text("Abra o HealthCheck para ver o que fazer.").font(.caption2).foregroundStyle(.tertiary)
         }
     }
 
@@ -322,7 +322,7 @@ func gbShort(_ bytes: Double) -> String {
 struct PulsoWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "PulsoVitals", provider: Provider()) { PulsoWidgetView(entry: $0) }
-            .configurationDisplayName("Checkup")
+            .configurationDisplayName("HealthCheck")
             .description("Saúde do teu Mac: CPU, memória, disco, temperatura e bateria.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }

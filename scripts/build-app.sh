@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 version="${1:-0.1.0}"
 build="${2:-1}"
 bundle_id="${PULSO_BUNDLE_ID:-local.pulso.app}"
-out="${3:-$root/dist/Checkup.app}"
+out="${3:-$root/dist/HealthCheck.app}"
 if (( $# > 3 )) || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[1-9][0-9]*$ && "$bundle_id" =~ ^[[:alnum:]-]+(\.[[:alnum:]-]+)+$ && "$out" = *.app ]]; then
   printf '%s\n' 'Uso: scripts/build-app.sh [versão X.Y.Z] [build numérico] [destino.app]' >&2
   exit 2
@@ -23,8 +23,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-app="$work/Checkup.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/Checkup.iconset"
+app="$work/HealthCheck.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/HealthCheck.iconset"
 
 # Defaults for distribution are universal and optimized. A local check can reuse the debug build.
 config="${PULSO_CONFIGURATION:-release}"
@@ -46,13 +46,13 @@ else
 fi
 /usr/bin/lipo "$app/Contents/MacOS/Pulso" -verify_arch "${arches[@]}"
 chmod 755 "$app/Contents/MacOS/Pulso"
-icon="$root/distribution/Checkup.png"
+icon="$root/distribution/HealthCheck.png"
 for nominal in 16 32 128 256 512; do
-  /usr/bin/sips -z "$nominal" "$nominal" "$icon" --out "$work/Checkup.iconset/icon_${nominal}x${nominal}.png" >/dev/null
+  /usr/bin/sips -z "$nominal" "$nominal" "$icon" --out "$work/HealthCheck.iconset/icon_${nominal}x${nominal}.png" >/dev/null
   pixels=$((nominal * 2))
-  /usr/bin/sips -z "$pixels" "$pixels" "$icon" --out "$work/Checkup.iconset/icon_${nominal}x${nominal}@2x.png" >/dev/null
+  /usr/bin/sips -z "$pixels" "$pixels" "$icon" --out "$work/HealthCheck.iconset/icon_${nominal}x${nominal}@2x.png" >/dev/null
 done
-/usr/bin/iconutil -c icns "$work/Checkup.iconset" -o "$app/Contents/Resources/Checkup.icns"
+/usr/bin/iconutil -c icns "$work/HealthCheck.iconset" -o "$app/Contents/Resources/HealthCheck.icns"
 
 cp "$root/distribution/Info.plist" "$app/Contents/Info.plist"
 cp "$root/scripts/tri_general.py" "$app/Contents/Resources/tri_general.py"
@@ -81,7 +81,7 @@ cat > "$wplist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
-  <key>CFBundleDisplayName</key><string>Checkup</string>
+  <key>CFBundleDisplayName</key><string>HealthCheck</string>
   <key>CFBundleExecutable</key><string>PulsoWidget</string>
   <key>CFBundleIdentifier</key><string>$bundle_id.widget</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
