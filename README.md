@@ -11,6 +11,16 @@ A saúde do teu Mac, explicada. App nativo de macOS (SwiftUI) que acompanha CPU,
 
 Tudo roda localmente, sem conta nem serviço remoto. O projeto ainda usa nomes técnicos antigos (pasta `Sources/Pulso`, identificador `local.pulso.app`) para preservar preferências e histórico.
 
+## Conectar a outro assistente de IA (MCP)
+
+O HealthCheck também é um servidor MCP. Qualquer assistente compatível (Claude, Cursor, Codex…) pode consultar a saúde do Mac. Tudo é só leitura: pelo MCP nada é apagado, fechado ou alterado.
+
+```sh
+claude mcp add healthcheck -- /Applications/HealthCheck.app/Contents/MacOS/Pulso --mcp
+```
+
+Ferramentas: `health_check` (nota e problemas), `vitals`, `ask_about_mac`, `top_apps` e `glossary`. O app mostra o passo a passo em Dicas → Conectar.
+
 ## Fluxo de trabalho
 
 Gitflow: `main` tem só versões lançadas (com tag `vX.Y.Z`), `dev` recebe o trabalho do dia a dia, e cada mudança nasce num branch `feature/…` (ou `fix/…`) a partir da `dev`. Versões saem de `release/X.Y.Z`, que entra na `main` e volta para a `dev`. Commits pequenos, um assunto cada.
