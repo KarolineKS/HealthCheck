@@ -29,7 +29,7 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
-        case .tri: "stethoscope"
+        case .tri: "triangle"
         case .tips: "lightbulb"
         case .checkup: "heart.text.square"
         case .startup: "power"
