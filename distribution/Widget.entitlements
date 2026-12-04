@@ -4,5 +4,10 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!-- Read-only access to the summary the app writes for the widget (health score, problems, Doc's advice). -->
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+	<array>
+		<string>/Library/Application Support/HealthCheck/</string>
+	</array>
 </dict>
 </plist>

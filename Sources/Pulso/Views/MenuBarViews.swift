@@ -7,6 +7,7 @@ struct MenuBarLabel: View {
     @Environment(SystemMonitor.self) private var system
     @Environment(ProcessStore.self) private var processes
     @Environment(DockerStore.self) private var docker
+    @Environment(CleanupStore.self) private var cleanup
     @Environment(\.openWindow) private var openWindow
     @AppStorage("menuBarShowsCPU") private var showsCPU = true
 
@@ -31,6 +32,7 @@ struct MenuBarLabel: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
             watcher.start(system: system, processes: processes, docker: docker)
+            WidgetBridge.start(.init(system: system, processes: processes, docker: docker, cleanup: cleanup))
             DesktopWidget.shared.restore(system: system)
             Task { await docker.refresh() }
         }
