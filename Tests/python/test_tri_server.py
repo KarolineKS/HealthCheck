@@ -82,5 +82,13 @@ class PromptTests(unittest.TestCase):
             self.assertIn(must, ts.SYSTEM, must)
 
 
+class ModelChoiceTests(unittest.TestCase):
+    def test_small_macs_start_with_the_small_model(self):
+        self.assertTrue(ts.model_order(8)[0].endswith("1.7B-4bit"))
+        self.assertTrue(ts.model_order(18)[0].endswith("4B-Instruct-2507-4bit"))
+        self.assertEqual(ts.model_order(8, "meu/modelo")[0], "meu/modelo")
+        self.assertEqual(len(ts.model_order(64)), 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

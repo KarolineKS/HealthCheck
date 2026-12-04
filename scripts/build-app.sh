@@ -71,7 +71,7 @@ sdk="$(xcrun --show-sdk-path --sdk macosx)"
 widget_bins=()
 for arch in "${arches[@]}"; do
   xcrun swiftc -parse-as-library -application-extension -O -target "$arch-apple-macos14.0" -sdk "$sdk" \
-    -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/PulsoWidget.swift" "$root/Sources/Pulso/Shared/WidgetSnapshot.swift" -o "$work/PulsoWidget-$arch"
+    -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/PulsoWidget.swift" "$root/Sources/Pulso/Shared/WidgetSnapshot.swift" "$root/Sources/Pulso/Shared/CPUTemperatureReader.swift" -o "$work/PulsoWidget-$arch"
   widget_bins+=("$work/PulsoWidget-$arch")
 done
 /usr/bin/lipo -create "${widget_bins[@]}" -output "$appex/Contents/MacOS/PulsoWidget"

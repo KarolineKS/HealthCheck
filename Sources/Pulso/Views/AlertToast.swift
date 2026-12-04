@@ -9,10 +9,11 @@ enum AlertToast {
 
     static func show(title: String, body: String, onOpen: @escaping () -> Void) {
         guard let screen = NSScreen.main else { return }
-        let size = NSSize(width: 360, height: 92)
+        // Margin around the card so the close button can sit on its corner without being cut off.
+        let size = NSSize(width: ToastView.width + ToastView.margin * 2, height: ToastView.height + ToastView.margin * 2)
         let index = panels.count
         let frame = screen.visibleFrame
-        let origin = NSPoint(x: frame.maxX - size.width - 16, y: frame.maxY - size.height - 12 - CGFloat(index) * (size.height + 10))
+        let origin = NSPoint(x: frame.maxX - size.width - 6, y: frame.maxY - size.height - 2 - CGFloat(index) * (ToastView.height + 10))
         let panel = NSPanel(contentRect: NSRect(origin: origin, size: size),
                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         panel.level = .statusBar
@@ -32,11 +33,12 @@ enum AlertToast {
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.25; panel.animator().alphaValue = 1 }
         NSSound(named: "Glass")?.play()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { if panel.isVisible { close() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { if panel.isVisible { close() } }
     }
 }
 
 private struct ToastView: View {
+    static let width: CGFloat = 370, height: CGFloat = 104, margin: CGFloat = 10
     let title: String
     let message: String
     let open: () -> Void
@@ -45,32 +47,38 @@ private struct ToastView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "stethoscope")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(LinearGradient(colors: [Color(red: 0.16, green: 0.62, blue: 0.52), Color(red: 0.09, green: 0.42, blue: 0.40)],
-                                           startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 8))
+            DocMascot()
+                .frame(width: 30, height: 30)
+                .padding(4)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                Text(message).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                Text(message).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(12)
-        .frame(width: 360, height: 92, alignment: .topLeading)
+        .frame(width: Self.width, height: Self.height, alignment: .topLeading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.12)))
-        .overlay(alignment: .topLeading) {
-            if hovering {
-                Button(action: dismiss) {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain).offset(x: -6, y: -6).accessibilityLabel("Fechar aviso")
-            }
-        }
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+        .overlay(alignment: .topLeading) {
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 20)
+                    .background(.regularMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.15)))
+            }
+            .buttonStyle(.plain)
+            .offset(x: -7, y: -7)
+            .opacity(hovering ? 1 : 0)
+            .accessibilityLabel("Fechar aviso")
+        }
         .onHover { hovering = $0 }
+        .padding(Self.margin)
     }
 }

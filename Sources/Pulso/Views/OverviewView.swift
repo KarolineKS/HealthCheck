@@ -103,7 +103,7 @@ struct OverviewView: View {
         Page("Visão geral", subtitle: "Como teu Mac está agora e nas últimas horas.",
              symbol: "viewfinder", accent: .overview) {
             Button { selection = .tri } label: {
-                Label("Perguntar ao Doc", systemImage: "stethoscope")
+                Label("Perguntar ao Doc", systemImage: "triangle")
             }.buttonStyle(.bordered)
         } content: {
             summaryHero

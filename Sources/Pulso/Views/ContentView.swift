@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Pane: String, CaseIterable, Identifiable, Hashable {
-    case overview, tri, tips, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, startup, ports, docker, cleanup
+    case overview, tri, tips, glossary, checkup, spaceCheck, cpu, temperature, gpu, memory, battery, processes, windows, apps, startup, ports, docker, cleanup
 
     var id: String { rawValue }
 
@@ -10,8 +10,10 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "Visão geral"
         case .tri: "Doc · Assistente"
         case .tips: "Dicas"
+        case .glossary: "Glossário"
         case .checkup: "Diagnóstico"
         case .startup: "Itens de início"
+        case .apps: "Meus apps"
         case .spaceCheck: "Raio-X de espaço"
         case .cpu: "CPU"
         case .temperature: "Temperatura"
@@ -29,10 +31,12 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "gauge.with.dots.needle.67percent"
-        case .tri: "stethoscope"
+        case .tri: "triangle"
         case .tips: "lightbulb"
+        case .glossary: "character.book.closed"
         case .checkup: "heart.text.square"
         case .startup: "power"
+        case .apps: "square.grid.2x2"
         case .spaceCheck: "viewfinder"
         case .cpu: "cpu"
         case .temperature: "thermometer.medium"
@@ -49,13 +53,14 @@ enum Pane: String, CaseIterable, Identifiable, Hashable {
 
     var accent: Accent {
         switch self {
-        case .overview, .spaceCheck, .tri, .tips, .checkup: .overview
+        case .overview, .spaceCheck, .tri, .tips, .glossary, .checkup: .overview
         case .cpu: .cpu
         case .temperature: .gpu
         case .gpu: .gpu
         case .memory: .memory
         case .battery: .disk
         case .processes, .windows, .startup: .processes
+        case .apps: .cleanup
         case .ports: .ports
         case .docker: .docker
         case .cleanup: .cleanup
@@ -69,6 +74,7 @@ struct ContentView: View {
     @Environment(ProcessStore.self) private var processes
     @Environment(PulsoNavigation.self) private var navigation
     @SceneStorage("section") private var selection: Pane = .overview
+    @AppStorage("welcomeSeen") private var welcomeSeen = false
     /// Fixed screen for off-screen captures (`--capturar`).
     var capturePane: Pane?
 
@@ -76,10 +82,10 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: Binding<Pane?>(get: { capturePane ?? selection }, set: { if let value = $0 { selection = value } })) {
                 SwiftUI.Section("Começar") {
-                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips]) { row($0) }
+                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips, .glossary]) { row($0) }
                 }
                 SwiftUI.Section("Seu Mac") {
-                    ForEach([Pane.battery, .windows, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
+                    ForEach([Pane.battery, .windows, .apps, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
                 }
                 SwiftUI.Section("Desenvolvimento") {
                     ForEach([Pane.ports, .docker]) { row($0) }
@@ -93,6 +99,12 @@ struct ContentView: View {
                 .navigationTitle((capturePane ?? selection).title)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
+                        if let url = Feedback.url() {
+                            Link(destination: url) { Label("Enviar feedback", systemImage: "bubble.left.and.text.bubble.right") }
+                                .help("Conta o que achou, o que faltou ou o que deu errado. Ajuda muito nesta fase de testes.")
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         SettingsLink { Label("Ajustes", systemImage: "gearshape") }
                             .help("Ajustes do HealthCheck")
                     }
@@ -103,6 +115,9 @@ struct ContentView: View {
                 selection = pane
                 navigation.requestedPane = nil
             }
+        }
+        .sheet(isPresented: Binding(get: { !welcomeSeen && capturePane == nil }, set: { if !$0 { welcomeSeen = true } })) {
+            WelcomeView(selection: $selection)
         }
         .alert("Não deu certo", isPresented: Binding(get: { processes.lastError != nil }, set: { if !$0 { processes.lastError = nil } })) {
             Button("OK") { processes.lastError = nil }
@@ -126,6 +141,8 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .help(section.purpose)
+        .accessibilityHint(section.purpose)
         .tag(section)
     }
 
@@ -162,8 +179,10 @@ struct ContentView: View {
         case .overview: OverviewView(selection: $selection)
         case .tri: TriView(selection: $selection)
         case .tips: TriTipsView(selection: $selection)
+        case .glossary: GlossaryView(selection: $selection)
         case .checkup: CheckupView(selection: $selection)
         case .startup: StartupItemsView()
+        case .apps: AppsView()
         case .spaceCheck: SpaceCheckView(selection: $selection)
         case .cpu: CPUView()
         case .temperature: TemperatureView(selection: $selection)
