@@ -112,7 +112,7 @@ struct MenuBarPanel: View {
                     navigate(.tri)
                 } label: {
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "triangle.fill").foregroundStyle(Color(hex: 0xE8A33D)).font(.caption)
+                        Image(systemName: "stethoscope").foregroundStyle(Color(hex: 0x16A47A)).font(.caption)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.title).font(.callout.weight(.semibold))
                             Text("Aviso do Doc · \(alert.date.formatted(date: .omitted, time: .shortened)) · clique para conversar")
