@@ -75,7 +75,7 @@ struct StatusBanner: View {
                 shortcut("Mac lento", "speedometer", .processes)
                 shortcut("Bateria", "battery.75percent", .battery)
                 shortcut("Temperatura", "thermometer.medium", .temperature)
-                shortcut("Perguntar ao Doc", "stethoscope", .tri)
+                shortcut("Perguntar ao Doc", "triangle", .tri)
             }
         }
         .padding(20)

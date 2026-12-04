@@ -147,7 +147,7 @@ struct TemperatureView: View {
             Button {
                 TriInbox.shared.pending = "Meu Mac está quente? O que está esquentando e o que eu faço?"
                 selection = .tri
-            } label: { Label("Perguntar ao Doc", systemImage: "stethoscope") }.buttonStyle(.bordered)
+            } label: { Label("Perguntar ao Doc", systemImage: "triangle") }.buttonStyle(.bordered)
         } content: {
             Card(padding: 18) {
                 HStack(alignment: .center, spacing: 18) {
