@@ -90,7 +90,7 @@ struct PulsoApp: App {
                 .environment(ports)
         } label: {
             MenuBarLabel(navigation: navigation)
-                .environment(system).environment(processes).environment(docker)
+                .environment(system).environment(processes).environment(docker).environment(cleanup)
         }
         .menuBarExtraStyle(.window)
 
