@@ -3,6 +3,9 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--aviso-de-teste") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { TriWatcher.shared.sendTest() }
+        }
         if let capture = CaptureCLI.requested {
             NSApp.setActivationPolicy(.accessory)
             NSApp.windows.forEach { $0.orderOut(nil) }
@@ -56,6 +59,7 @@ struct PulsoApp: App {
 
     init() {
         if CommandLine.arguments.contains("--diagnostico") { DiagnosticsCLI.run() }
+        if CommandLine.arguments.contains("--testar-aviso") { NotificationProbe.run() }
     }
 
     var body: some Scene {
