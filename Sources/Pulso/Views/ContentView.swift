@@ -86,10 +86,10 @@ struct ContentView: View {
                     ForEach([Pane.overview, .tri, .checkup]) { row($0) }
                 }
                 SwiftUI.Section("Cuidar do Mac") {
-                    ForEach([Pane.cleanup, .apps, .spaceCheck, .startup]) { row($0) }
+                    ForEach([Pane.cleanup, .apps, .spaceCheck, .startup, .battery]) { row($0) }
                 }
-                SwiftUI.Section("Ver por dentro") {
-                    ForEach([Pane.battery, .temperature, .memory, .cpu, .gpu, .processes, .windows]) { row($0) }
+                SwiftUI.Section("Desempenho") {
+                    ForEach([Pane.temperature, .memory, .cpu, .gpu, .processes, .windows]) { row($0) }
                 }
                 if showDeveloperTools {
                     SwiftUI.Section("Para quem programa") {
