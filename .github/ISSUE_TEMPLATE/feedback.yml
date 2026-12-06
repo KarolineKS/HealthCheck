@@ -1,0 +1,29 @@
+name: Feedback ou ideia
+description: Conta o que achou, o que faltou ou o que faria o HealthCheck melhor.
+title: "Feedback: "
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: Valeu por testar o HealthCheck! Escreve do teu jeito, não precisa de termos técnicos.
+  - type: textarea
+    id: tentou
+    attributes:
+      label: O que tu tentou fazer?
+    validations:
+      required: true
+  - type: textarea
+    id: achou
+    attributes:
+      label: O que achou, ou o que aconteceu?
+    validations:
+      required: true
+  - type: textarea
+    id: melhor
+    attributes:
+      label: O que faria o app melhor para ti?
+  - type: input
+    id: mac
+    attributes:
+      label: Versão do HealthCheck e modelo do Mac
+      description: Está em HealthCheck → Ajustes. Exemplo, HealthCheck 0.11.0 · MacBook Air M2 · macOS 15.

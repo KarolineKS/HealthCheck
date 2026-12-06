@@ -1,0 +1,30 @@
+name: Algo deu errado
+description: Algo não funcionou, travou ou mostrou um número estranho.
+title: "Problema: "
+labels: [bug]
+body:
+  - type: textarea
+    id: passos
+    attributes:
+      label: O que tu fez antes de acontecer?
+      placeholder: "1. Abri a Limpeza\n2. Cliquei em…"
+    validations:
+      required: true
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+      description: Se puder, cola um print da tela (⇧⌘4).
+    validations:
+      required: true
+  - type: textarea
+    id: esperava
+    attributes:
+      label: O que tu esperava que acontecesse?
+  - type: input
+    id: mac
+    attributes:
+      label: Versão do HealthCheck e modelo do Mac
+      description: Está em HealthCheck → Ajustes. Exemplo, HealthCheck 0.11.0 · MacBook Air M2 · macOS 15.
+    validations:
+      required: true
