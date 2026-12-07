@@ -19,17 +19,13 @@ final class TriBrain {
 
     enum Event { case delta(String), done(pane: String?, actions: [String], suggestions: [String]) }
 
-    static let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Developer/Pulso/.mlx")
+    static var base: URL { DocRuntime.base() }
 
     var isInstalled: Bool {
         FileManager.default.isExecutableFile(atPath: Self.base.appendingPathComponent("venv/bin/python").path) && script != nil
     }
 
-    private var script: URL? {
-        if let bundled = Bundle.main.url(forResource: "tri_server", withExtension: "py") { return bundled }
-        let local = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Developer/Pulso/scripts/tri_server.py")
-        return FileManager.default.fileExists(atPath: local.path) ? local : nil
-    }
+    private var script: URL? { DocRuntime.script("tri_server") }
 
     /// Starts loading the model in the background so the first answer is quick.
     func warmUp() {
