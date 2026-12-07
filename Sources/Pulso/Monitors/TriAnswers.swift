@@ -64,10 +64,10 @@ enum TriLocalModel {
     }
 
     private static func call(_ question: String) -> String? {
-        let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Developer/Pulso/.mlx")
-        let exe = base.appendingPathComponent("venv/bin/python")
+        let base = DocRuntime.base()
+        let exe = DocRuntime.python(in: base)
         guard FileManager.default.isExecutableFile(atPath: exe.path),
-              let script = Bundle.main.url(forResource: "tri_general", withExtension: "py") else { return nil }
+              let script = DocRuntime.script("tri_general") else { return nil }
         let job = Process()
         let input = Pipe()
         let output = Pipe()

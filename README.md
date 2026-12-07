@@ -4,6 +4,8 @@
 
 > **Versão de testes gratuita.** Teu feedback decide o que vem a seguir: [mandar feedback](https://github.com/KarolineKS/HealthCheck/issues/new/choose).
 
+![Visão geral do HealthCheck: nota de saúde, o que precisa de atenção e os sinais vitais do Mac](docs/telas/overview.png)
+
 ## Baixar e instalar
 
 1. Baixe o `HealthCheck-<versão>.dmg` na [última versão](https://github.com/KarolineKS/HealthCheck/releases/latest).
@@ -22,6 +24,12 @@ Precisa de um Mac com **Apple Silicon (M1 ou mais novo)** e **macOS 14 Sonoma** 
 - **Bateria**: carga, saúde, ciclos e medição de consumo antes e depois.
 - **Doc**: assistente de IA que roda no próprio Mac e responde perguntas sobre ele. Nesta versão de testes o Doc ainda não vem no instalador; as outras telas funcionam completas.
 - **Glossário** com cada palavra técnica explicada, **avisos** quando algo sai do normal, **widget** e painel na **barra de menus**.
+
+<p>
+  <img src="docs/telas/checkup.png" width="32%" alt="Diagnóstico com nota de 0 a 100 e o que resolver primeiro">
+  <img src="docs/telas/temperature.png" width="32%" alt="Temperatura de cada peça do Mac">
+  <img src="docs/telas/glossary.png" width="32%" alt="Glossário com cada termo explicado">
+</p>
 
 ## Privacidade
 

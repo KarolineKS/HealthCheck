@@ -75,20 +75,26 @@ struct ContentView: View {
     @Environment(PulsoNavigation.self) private var navigation
     @SceneStorage("section") private var selection: Pane = .overview
     @AppStorage("welcomeSeen") private var welcomeSeen = false
+    @AppStorage("showDeveloperTools") private var showDeveloperTools = false
     /// Fixed screen for off-screen captures (`--capturar`).
     var capturePane: Pane?
 
     var body: some View {
         NavigationSplitView {
             List(selection: Binding<Pane?>(get: { capturePane ?? selection }, set: { if let value = $0 { selection = value } })) {
-                SwiftUI.Section("Começar") {
-                    ForEach([Pane.overview, .tri, .checkup, .spaceCheck, .cleanup, .tips, .glossary]) { row($0) }
+                SwiftUI.Section("Saúde") {
+                    ForEach([Pane.overview, .tri, .checkup]) { row($0) }
                 }
-                SwiftUI.Section("Seu Mac") {
-                    ForEach([Pane.battery, .windows, .apps, .processes, .startup, .cpu, .temperature, .memory, .gpu]) { row($0) }
+                SwiftUI.Section("Cuidar do Mac") {
+                    ForEach([Pane.cleanup, .apps, .spaceCheck, .startup, .battery]) { row($0) }
                 }
-                SwiftUI.Section("Desenvolvimento") {
-                    ForEach([Pane.ports, .docker]) { row($0) }
+                SwiftUI.Section("Desempenho") {
+                    ForEach([Pane.temperature, .memory, .cpu, .gpu, .processes, .windows]) { row($0) }
+                }
+                if showDeveloperTools {
+                    SwiftUI.Section("Para quem programa") {
+                        ForEach([Pane.ports, .docker]) { row($0) }
+                    }
                 }
             }
             .listStyle(.sidebar)
@@ -156,8 +162,18 @@ struct ContentView: View {
     }
 
     private var sidebarFooter: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Divider()
+            HStack(spacing: 4) {
+                helpButton(.tips, "Dicas")
+                helpButton(.glossary, "Glossário")
+                if let url = Feedback.url() {
+                    Link(destination: url) { helpLabel("bubble.left.and.text.bubble.right", "Feedback", selected: false) }
+                        .buttonStyle(.plain)
+                        .help("Conta o que achou, o que faltou ou o que deu errado.")
+                }
+            }
+            .padding(.horizontal, 8)
             HStack(spacing: 8) {
                 Image(systemName: "internaldrive").foregroundStyle(Accent.disk.gradient)
                 VStack(alignment: .leading, spacing: 3) {
@@ -172,6 +188,25 @@ struct ContentView: View {
             .padding(.bottom, 10)
             .help("Disco: \(Fmt.disk(system.disk.used)) usados de \(Fmt.disk(system.disk.total))")
         }
+    }
+
+    private func helpButton(_ pane: Pane, _ title: String) -> some View {
+        let current = (capturePane ?? selection) == pane
+        return Button { selection = pane } label: { helpLabel(pane.symbol, title, selected: current) }
+            .buttonStyle(.plain)
+            .help(pane.purpose)
+    }
+
+    private func helpLabel(_ symbol: String, _ title: String, selected: Bool) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 15))
+            Text(title).font(.caption2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .foregroundStyle(selected ? Color.accentColor : .secondary)
+        .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder private var detail: some View {
