@@ -16,7 +16,8 @@ struct GlossaryView: View {
              symbol: "character.book.closed", accent: .overview) {
             content(found)
         }
-        .onAppear { searching = true }
+        .onAppear { searching = !DemoDirector.isActive }
+        .onChange(of: DemoDirector.shared.openTerm) { _, name in open = Glossary.terms.first { $0.name == name } }
     }
 
     @ViewBuilder private func content(_ found: [Glossary.Term]) -> some View {
@@ -118,6 +119,7 @@ struct GlossaryView: View {
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
+        .demoAnchor("term:" + term.name)
         .popover(isPresented: Binding(get: { open == term }, set: { if !$0 { open = nil } }), arrowEdge: .bottom) {
             detail(term)
         }

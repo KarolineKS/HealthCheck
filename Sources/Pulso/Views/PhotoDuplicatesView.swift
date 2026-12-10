@@ -43,6 +43,7 @@ struct PhotoDuplicatesView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(scan != nil)
+                .demoAnchor("photoPick")
                 if let folder {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(folder.lastPathComponent.isEmpty ? folder.path : folder.lastPathComponent)
@@ -60,6 +61,7 @@ struct PhotoDuplicatesView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .demoAnchor("photoMode")
             .disabled(scan != nil)
             .onChange(of: mode) { _, _ in
                 error = nil
@@ -122,6 +124,13 @@ struct PhotoDuplicatesView: View {
             }
         }
         .onDisappear { cancel() }
+        .onChange(of: DemoDirector.shared.photoRuns) { _, _ in
+            guard let sample = DemoDirector.shared.photoFolder else { return }
+            folder = sample
+            mode = DemoDirector.shared.photoMode
+            start(sample, mode: mode)
+        }
+        .onChange(of: scan == nil) { _, idle in DemoDirector.shared.photoBusy = !idle }
         .task {
             // Screen captures only: `--capturar … --fotos <pasta>` opens a sample folder.
             let args = CommandLine.arguments

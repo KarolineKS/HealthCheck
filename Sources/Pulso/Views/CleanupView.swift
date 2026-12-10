@@ -24,6 +24,7 @@ struct CleanupView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(Accent.cleanup.start)
                     .disabled(store.isScanning || store.isWorking)
+                    .demoAnchor("cleanupScan")
                 }
             } content: {
                 diskCard

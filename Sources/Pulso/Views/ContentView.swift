@@ -73,6 +73,7 @@ struct ContentView: View {
     @Environment(PortStore.self) private var ports
     @Environment(ProcessStore.self) private var processes
     @Environment(PulsoNavigation.self) private var navigation
+    @Environment(CleanupStore.self) private var cleanup
     @SceneStorage("section") private var selection: Pane = .overview
     @AppStorage("welcomeSeen") private var welcomeSeen = false
     @AppStorage("showDeveloperTools") private var showDeveloperTools = false
@@ -116,6 +117,8 @@ struct ContentView: View {
                     }
                 }
         }
+        .overlay { if DemoDirector.isActive { DemoCursorLayer() } }
+        .onAppear { DemoDirector.shared.start(navigation: navigation, cleanup: cleanup) }
         .onChange(of: navigation.requestedPane, initial: true) { _, pane in
             if let pane {
                 selection = pane
@@ -147,8 +150,9 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .help(section.purpose)
+        .help(DemoDirector.isActive ? "" : section.purpose)
         .accessibilityHint(section.purpose)
+        .demoAnchor(section.rawValue)
         .tag(section)
     }
 
@@ -194,6 +198,7 @@ struct ContentView: View {
         let current = (capturePane ?? selection) == pane
         return Button { selection = pane } label: { helpLabel(pane.symbol, title, selected: current) }
             .buttonStyle(.plain)
+            .demoAnchor(pane.rawValue)
             .help(pane.purpose)
     }
 

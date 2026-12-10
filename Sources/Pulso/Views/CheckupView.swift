@@ -223,6 +223,10 @@ struct FindingCard: View {
 final class TriInbox {
     static let shared = TriInbox()
     var pending: String?
+    /// Text shown in the question field before it is sent (used by the demo to type).
+    var draft: String?
+    /// True while Doc is writing an answer.
+    var answering = false
 }
 
 // MARK: - Startup items

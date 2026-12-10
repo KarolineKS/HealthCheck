@@ -94,6 +94,8 @@ struct TriView: View {
             consumeInbox()
         }
         .onChange(of: inbox.pending) { _, _ in consumeInbox() }
+        .onChange(of: inbox.draft) { _, draft in if let draft { input = draft } }
+        .onChange(of: isStreaming, initial: true) { _, streaming in inbox.answering = streaming }
     }
 
     private func scrollDown(_ proxy: ScrollViewProxy) {
@@ -222,6 +224,7 @@ struct TriView: View {
                     .lineLimit(1...5)
                     .focused($inputFocused)
                     .onSubmit { submit(input) }
+                    .demoAnchor("docInput")
                     .padding(.vertical, 9).padding(.horizontal, 12)
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
