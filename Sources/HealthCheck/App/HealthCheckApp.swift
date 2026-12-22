@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
-            MainActor.assumeIsolated { NSApp.setActivationPolicy(.regular) }
+            MainActor.assumeIsolated { _ = NSApp.setActivationPolicy(.regular) }
         }
     }
 
