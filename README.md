@@ -22,7 +22,7 @@ Precisa de um Mac com **Apple Silicon (M1 ou mais novo)** e **macOS 14 Sonoma** 
 - **Itens de início**: liga e desliga o que abre junto com o Mac.
 - **Desempenho**: temperatura peça por peça em qualquer chip Apple, memória, CPU, GPU, processos e apps abertos.
 - **Bateria**: carga, saúde, ciclos e medição de consumo antes e depois.
-- **Doc**: assistente de IA que roda no próprio Mac e responde perguntas sobre ele. Nesta versão de testes o Doc ainda não vem no instalador; as outras telas funcionam completas.
+- **Doc**: assistente de IA que roda no próprio Mac e responde perguntas sobre ele, usando as leituras de verdade. O Doc é opcional: na tela **Doc**, clica em **Instalar** e o app baixa o modelo (1 GB no leve, para Macs de 8 GB; 2,3 GB no completo). Dá para remover quando quiser, e sem ele o resto do app funciona completo.
 - **Glossário** com cada palavra técnica explicada, **avisos** quando algo sai do normal, **widget** e painel na **barra de menus**.
 
 <p>
@@ -33,7 +33,7 @@ Precisa de um Mac com **Apple Silicon (M1 ou mais novo)** e **macOS 14 Sonoma** 
 
 ## Privacidade
 
-Tudo roda no teu Mac, sem conta e sem enviar dados para a internet. Nada é apagado, fechado ou desligado sem tu confirmar.
+Tudo roda no teu Mac, sem conta e sem enviar teus dados para a internet. A única coisa que o app baixa é o modelo do Doc, do Hugging Face, e só se tu clicar em Instalar; as perguntas e as leituras nunca saem do Mac. Nada é apagado, fechado ou desligado sem tu confirmar.
 
 ## Conectar a outro assistente de IA (MCP)
 
@@ -69,5 +69,7 @@ memória, é preciso guardar outra. O resultado não é prova de causalidade.
 Compilar, testar, gerar o DMG e preparar versões assinadas: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
 
 ---
+
+O Doc usa [MLX](https://github.com/ml-explore/mlx-swift) (MIT) e os modelos [Qwen3](https://huggingface.co/Qwen) (Apache 2.0). As licenças completas vão dentro do app, em `Contents/Resources/Licencas.txt`.
 
 © 2026 Karoline Kohls Stangherlin. Todos os direitos reservados.

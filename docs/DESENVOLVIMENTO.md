@@ -9,7 +9,8 @@ Gitflow: `main` tem só versões lançadas (com tag `vX.Y.Z`), `dev` recebe o tr
 ## Rodar no Mac
 
 - macOS 14 Sonoma ou posterior.
-- Xcode com Swift 5.10 ou posterior para compilar a partir do código.
+- Mac com Apple Silicon e Xcode 26 ou posterior (Swift 6.2, exigido pelo MLX) para compilar a partir do código.
+- O componente Metal do Xcode, para o Doc: `xcodebuild -downloadComponent MetalToolchain` (cerca de 840 MB).
 - Docker CLI e um daemon acessível apenas para a tela Docker. O resto do app funciona sem Docker.
 
 Na raiz do projeto:
@@ -29,9 +30,25 @@ open dist/HealthCheck.app
 ./scripts/make-dmg.sh
 ```
 
-O primeiro script compila Apple Silicon e Intel, junta as duas arquiteturas e cria `dist/HealthCheck.app` com ícone do Finder e Dock. O segundo gera `dist/HealthCheck-<versão>.dmg`: uma janela com o ícone do app, uma seta e a pasta Aplicativos, para instalar arrastando. O pacote local usa assinatura ad hoc e serve para teste nesta máquina. Para distribuir para outras pessoas, use o fluxo abaixo. Se o DMG local já existir, escolha outro nome de saída para preservá-lo.
+O primeiro script compila para Apple Silicon e cria `dist/HealthCheck.app` com ícone do Finder e Dock, o código de GPU do Doc (`mlx-swift_Cmlx.bundle`) e as licenças de terceiros. Não há mais versão Intel, porque o MLX só existe para Apple Silicon. O segundo gera `dist/HealthCheck-<versão>.dmg`: uma janela com o ícone do app, uma seta e a pasta Aplicativos, para instalar arrastando. O pacote local usa assinatura ad hoc e serve para teste nesta máquina. Para distribuir para outras pessoas, use o fluxo abaixo. Se o DMG local já existir, escolha outro nome de saída para preservá-lo.
 
 No teste do pacote, confira se o app abre pelo Finder, se o Dock tem o ícone e se o painel da barra de menus aparece. Também vale comparar as telas de CPU e memória com o Monitor de Atividade. A ação explícita **Esvaziar Lixeira** usa o Finder e pode pedir autorização de Automação do macOS; não execute essa ação na máquina de uso diário para testar.
+
+## O Doc
+
+O modelo roda dentro do app, com MLX (`Sources/Pulso/Doc`). O instalador baixa uma revisão fixa do Hugging Face e confere tamanho e SHA-256 de cada arquivo; para trocar de modelo, atualize a lista em `DocModel.swift`. Os modelos ficam em `~/Library/Application Support/HealthCheck/Doc/models`. A variável `HEALTHCHECK_DOC_DIR` aponta para outra pasta, útil para ver a tela de instalação sem mexer na cópia de uso.
+
+Para comparar respostas entre versões, passe uma lista JSON de perguntas. O comando só lê o Mac e imprime uma linha por resposta, com os tempos:
+
+```sh
+dist/HealthCheck.app/Contents/MacOS/Pulso --testar-doc perguntas.json
+```
+
+O teste do download de verdade (cerca de 1 GB) só roda quando pedido:
+
+```sh
+HEALTHCHECK_BAIXAR_EM=/tmp/doc-teste swift test --filter DocRealDownloadTests
+```
 
 ## Preparar uma versão pública
 
@@ -56,7 +73,7 @@ A distribuição é direta, fora da Mac App Store. O monitoramento do HealthChec
 
    O script assina o app, empacota e assina o DMG, espera a resposta da Apple, anexa o ticket ao DMG e verifica assinatura, ticket e Gatekeeper. Se passar, os arquivos de distribuição ficam em `dist/releases/0.1.0/`: publique `HealthCheck-0.1.0.dmg` e, opcionalmente, `SHA256SUMS`. O JSON da submissão é para diagnóstico local. Se houver falha, o script indica onde deixou os arquivos de diagnóstico. Não distribua o resultado de uma execução que falhou.
 
-4. Abra o DMG baixado em um Mac que não foi usado para compilar o app e arraste o HealthCheck para Aplicativos. Teste o lançamento e as telas sem desligar o Gatekeeper. Faça essa validação em Intel e Apple Silicon antes de anunciar suporte a ambos; um binário universal não substitui o teste nos dois.
+4. Abra o DMG baixado em um Mac que não foi usado para compilar o app e arraste o HealthCheck para Aplicativos. Teste o lançamento, a instalação do Doc e as telas sem desligar o Gatekeeper. Se puder, inclua um Mac com 8 GB de memória, que usa o Doc leve.
 
 [Empacotamento de software para distribuição pela Apple](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) · [Guia do notarytool](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
 
