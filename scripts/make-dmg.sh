@@ -4,13 +4,13 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app="${1:-$root/dist/HealthCheck.app}"
-if [[ -x "$app/Contents/MacOS/Pulso" ]]; then
+if [[ -x "$app/Contents/MacOS/HealthCheck" ]]; then
   version="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist" 2>/dev/null || echo local)"
 else
   version=local
 fi
 dmg="${2:-$root/dist/HealthCheck-$version.dmg}"
-if (( $# > 2 )) || [[ "$(basename "$app")" != HealthCheck.app || "$dmg" != *.dmg || ! -x "$app/Contents/MacOS/Pulso" ]]; then
+if (( $# > 2 )) || [[ "$(basename "$app")" != HealthCheck.app || "$dmg" != *.dmg || ! -x "$app/Contents/MacOS/HealthCheck" ]]; then
   echo 'Uso: scripts/make-dmg.sh [caminho/HealthCheck.app] [saída.dmg]' >&2
   exit 2
 fi

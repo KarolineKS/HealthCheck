@@ -7,11 +7,11 @@
   <key>CFBundleDisplayName</key>
   <string>HealthCheck</string>
   <key>CFBundleExecutable</key>
-  <string>Pulso</string>
+  <string>HealthCheck</string>
   <key>CFBundleIconFile</key>
   <string>HealthCheck.icns</string>
   <key>CFBundleIdentifier</key>
-  <string>local.pulso.app</string>
+  <string>io.github.karolineks.healthcheck</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
@@ -27,8 +27,20 @@
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>O HealthCheck usa o Finder para esvaziar a Lixeira somente quando você pede.</string>
+  <string>O HealthCheck usa o Finder para esvaziar a Lixeira e o macOS para mexer nos itens de início, somente quando tu pede.</string>
   <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <true/>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUFeedURL</key>
+  <string>https://github.com/KarolineKS/HealthCheck/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>3VkRW2baQsvEDtycisrfXc5VhezCXLVoJ8jkiQf9qCA=</string>
+  <key>SURequireSignedFeed</key>
+  <true/>
+  <key>SUVerifyUpdateBeforeExtraction</key>
   <true/>
 </dict>
 </plist>

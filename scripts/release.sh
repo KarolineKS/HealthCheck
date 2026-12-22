@@ -7,10 +7,10 @@ build="${2:-}"
 if (( $# != 2 )) || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[1-9][0-9]*$ ]]; then
   echo 'Uso: scripts/release.sh X.Y.Z NÚMERO_DO_BUILD' >&2; exit 2
 fi
-: "${PULSO_BUNDLE_ID:?Defina o identificador definitivo do pacote}"
+: "${HEALTHCHECK_BUNDLE_ID:?Defina o identificador definitivo do pacote}"
 : "${DEVELOPER_ID_APPLICATION:?Defina a identidade Developer ID Application do Chaves}"
 : "${NOTARY_PROFILE:?Defina o perfil do notarytool no Chaves}"
-[[ "$PULSO_BUNDLE_ID" != local.* ]] || { echo 'Escolha um bundle ID definitivo, não local.*' >&2; exit 2; }
+[[ "$HEALTHCHECK_BUNDLE_ID" != local.* ]] || { echo 'Escolha um bundle ID definitivo, não local.*' >&2; exit 2; }
 [[ "$DEVELOPER_ID_APPLICATION" == 'Developer ID Application: '* ]] || {
   echo 'A assinatura exige um certificado Developer ID Application, não Apple Development.' >&2; exit 2;
 }
@@ -26,10 +26,9 @@ trap 'exit 143' TERM
 app="$work/HealthCheck.app"
 dmg="$work/HealthCheck-$version.dmg"
 "$root/scripts/build-app.sh" "$version" "$build" "$app"
-/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Release.entitlements" "$app"
-/usr/bin/codesign --verify --strict "$app"
+"$root/scripts/sign-app.sh" "$app" "$DEVELOPER_ID_APPLICATION"
 "$root/scripts/make-dmg.sh" "$app" "$dmg"
-/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --timestamp --identifier "$PULSO_BUNDLE_ID.dmg" "$dmg"
+/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --timestamp --identifier "$HEALTHCHECK_BUNDLE_ID.dmg" "$dmg"
 /usr/bin/codesign --verify --strict "$dmg"
 
 submission="$work/notary-submission.json"
@@ -52,6 +51,7 @@ cat "$submission"
 /usr/bin/xcrun stapler validate "$dmg"
 /usr/bin/codesign --verify --strict "$dmg"
 /usr/bin/spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+"$root/scripts/make-appcast.sh" "$version" "$dmg"
 (cd "$work" && /usr/bin/shasum -a 256 "HealthCheck-$version.dmg" > SHA256SUMS)
 # Only the DMG carries the stapled ticket; do not package the raw app separately.
 rm -rf "$app"
