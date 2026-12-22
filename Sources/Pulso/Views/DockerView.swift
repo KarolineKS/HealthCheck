@@ -452,6 +452,8 @@ struct DockerSafeCleanCard: View {
     @Environment(DockerStore.self) private var docker
     @Environment(SystemMonitor.self) private var system
     @State private var confirmDeep = false
+    @State private var confirmSafe = false
+    @State private var reviewed: [DockerCleanupCandidate] = []
     @State private var result: String?
     @State private var working = false
 
@@ -474,14 +476,14 @@ struct DockerSafeCleanCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         Button {
-                            Task { working = true; result = await docker.safeClean(); system.refreshDisk(); working = false }
+                            confirmSafe = true
                         } label: {
-                            Label(working ? "Limpando…" : "Limpar com segurança", systemImage: "sparkles")
+                            Label(working ? "Limpando…" : "Limpar com segurança…", systemImage: "sparkles")
                         }
                         .buttonStyle(.borderedProminent).tint(Color(hex: 0x2FBF8F))
                         .disabled(working || docker.busyAction != nil)
-                        if docker.deepReclaimable > 0 {
-                            Button("Limpar mais fundo (\(Fmt.disk(docker.deepReclaimable)))…") { confirmDeep = true }
+                        if !docker.deepCandidates.isEmpty {
+                            Button("Limpar mais fundo (\(Fmt.disk(docker.deepReclaimable)))…") { reviewed = docker.deepCandidates; confirmDeep = true }
                                 .disabled(working || docker.busyAction != nil)
                         }
                         if working, let busy = docker.busyAction {
@@ -497,13 +499,22 @@ struct DockerSafeCleanCard: View {
                 Spacer(minLength: 0)
             }
         }
-        .confirmationDialog("Limpar mais fundo?", isPresented: $confirmDeep) {
-            Button("Remover containers parados e imagens sem uso", role: .destructive) {
-                Task { working = true; result = await docker.deepClean(); system.refreshDisk(); working = false }
+        .confirmationDialog("Fazer a limpeza segura do Docker?", isPresented: $confirmSafe) {
+            Button("Limpar", role: .destructive) {
+                Task { working = true; result = await docker.safeClean(); system.refreshDisk(); working = false }
             }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Sai: \(docker.count(.stoppedContainers)) container(s) parado(s) e \(docker.count(.unusedImages)) imagem(ns) que nenhum container usa. Tu podes baixar ou gerar de novo depois. Volumes (com bancos de dados) NÃO são apagados.")
+            Text("Sai o cache de build e \(docker.count(.danglingImages)) imagem(ns) órfã(s). O Docker apaga na hora, sem passar pela Lixeira. Volumes, containers e imagens em uso ficam.")
+        }
+        .confirmationDialog("Limpar mais fundo?", isPresented: $confirmDeep) {
+            Button("Remover estes \(reviewed.count) itens", role: .destructive) {
+                let items = reviewed
+                Task { working = true; result = await docker.deepClean(items); system.refreshDisk(); working = false }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Sai: \(reviewed.prefix(8).map(\.name).joined(separator: ", "))\(reviewed.count > 8 ? " e mais \(reviewed.count - 8)" : ""). O que foi gravado dentro de um container parado se perde; imagens podem ser baixadas ou geradas de novo. Volumes (com bancos de dados) NÃO são apagados.")
         }
     }
 }

@@ -510,35 +510,47 @@ final class DockerStore {
     /// What the safe cleanup can give back: unused build cache + images nothing points to.
     var safeReclaimable: Int64 {
         let cache = summary.first { $0.type.lowercased().contains("build") }?.reclaimable ?? 0
-        let dangling = images.filter(\.isDangling).reduce(Int64(0)) { $0 + $1.uniqueSize }
-        return cache + dangling
+        return cache + (candidates(.danglingImages) ?? []).reduce(Int64(0)) { $0 + ($1.size ?? 0) }
     }
 
-    /// Stopped containers + images no container uses (they can be downloaded or rebuilt again).
-    var deepReclaimable: Int64 {
-        let containers = summary.first { $0.type.lowercased().hasPrefix("container") }?.reclaimable ?? 0
-        let imagesRow = summary.first { $0.type.lowercased().hasPrefix("image") }?.reclaimable ?? 0
-        return containers + imagesRow
-    }
+    /// Stopped containers and images no container uses, exactly the ones the confirmation shows.
+    var deepCandidates: [DockerCleanupCandidate] { (candidates(.stoppedContainers) ?? []) + (candidates(.unusedImages) ?? []) }
+    var deepReclaimable: Int64 { deepCandidates.reduce(0) { $0 + ($1.size ?? 0) } }
 
     /// Never touches volumes, running containers or images in use.
     func safeClean() async -> String {
         let before = diskImageSize
+        let dangling = candidates(.danglingImages) ?? []
         var parts: [String] = []
         if let r = await run(["builder", "prune", "-a", "-f"], label: "Limpando cache de build"), r.ok { parts.append("cache de build") }
-        if let r = await run(["image", "prune", "-f"], label: "Removendo imagens órfãs"), r.ok { parts.append("imagens órfãs") }
+        let removed = await removeListed(dangling, command: ["image", "rm"], label: "Removendo imagens órfãs")
+        if removed > 0 { parts.append("\(removed) imagem(ns) órfã(s)") }
         await refresh()
         return summaryText(parts, before: before)
     }
 
-    func deepClean() async -> String {
+    /// Removes only what the person saw and confirmed. A global prune could take things created since then.
+    func deepClean(_ reviewed: [DockerCleanupCandidate]) async -> String {
         let before = diskImageSize
         var parts: [String] = []
-        if let r = await run(["container", "prune", "-f"], label: "Removendo containers parados"), r.ok { parts.append("containers parados") }
-        if let r = await run(["image", "prune", "-a", "-f"], label: "Removendo imagens sem uso"), r.ok { parts.append("imagens sem uso") }
-        if let r = await run(["builder", "prune", "-a", "-f"], label: "Limpando cache de build"), r.ok { parts.append("cache de build") }
+        let containers = await removeListed(reviewed.filter { $0.kind == .stoppedContainers }, command: ["container", "rm"], label: "Removendo containers parados")
+        if containers > 0 { parts.append("\(containers) container(s) parado(s)") }
+        let images = await removeListed(reviewed.filter { $0.kind == .unusedImages }, command: ["image", "rm"], label: "Removendo imagens sem uso")
+        if images > 0 { parts.append("\(images) imagem(ns) sem uso") }
         await refresh()
         return summaryText(parts, before: before)
+    }
+
+    /// Without `-f`, Docker itself refuses anything that came into use meanwhile. Returns how many were removed.
+    private func removeListed(_ entries: [DockerCleanupCandidate], command: [String], label: String) async -> Int {
+        guard let cli, case .running = status, busyAction == nil else { return 0 }
+        busyAction = label
+        defer { busyAction = nil }
+        var removed = 0
+        for entry in entries where !entry.id.isEmpty && !entry.id.hasPrefix("-") {
+            if await Shell.run(cli, command + [entry.id], timeout: 120).ok { removed += 1 }
+        }
+        return removed
     }
 
     private func summaryText(_ parts: [String], before: Int64?) -> String {
