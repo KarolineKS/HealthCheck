@@ -43,6 +43,11 @@ gpu="$bin/mlx-swift_Cmlx.bundle"
   echo 'Faltou o código de GPU do MLX. Instale o componente do Xcode: xcodebuild -downloadComponent MetalToolchain' >&2; exit 1;
 }
 /usr/bin/ditto "$gpu" "$app/Contents/Resources/mlx-swift_Cmlx.bundle"
+# The updater. Its XPC services only serve sandboxed apps, and headers only serve who compiles.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+/usr/bin/ditto "$bin/Sparkle.framework" "$sparkle"
+rm -rf "$sparkle"/{XPCServices,Headers,PrivateHeaders,Modules} "$sparkle"/Versions/B/{XPCServices,Headers,PrivateHeaders,Modules}
 # Licences of the open source pieces that go inside the app.
 {
   printf 'O HealthCheck inclui estes projetos de código aberto.\n'
@@ -50,6 +55,8 @@ gpu="$bin/mlx-swift_Cmlx.bundle"
     printf '\n\n===== %s =====\n\n' "${file#"$scratch/checkouts/"}"
     cat "$file"
   done
+  printf '\n\n===== Sparkle/LICENSE =====\n\n'
+  cat "$scratch/artifacts/sparkle/Sparkle/LICENSE"
 } > "$app/Contents/Resources/Licencas.txt"
 /usr/bin/lipo "$app/Contents/MacOS/HealthCheck" -verify_arch arm64
 chmod 755 "$app/Contents/MacOS/HealthCheck"
@@ -96,9 +103,7 @@ cat > "$wplist" <<PLIST
 </dict></plist>
 PLIST
 /usr/bin/plutil -lint "$wplist"
-/usr/bin/codesign --force --sign - --entitlements "$root/distribution/Widget.entitlements" "$appex"
-/usr/bin/codesign --force --sign - "$app"
-/usr/bin/codesign --verify --strict "$app"
+"$root/scripts/sign-app.sh" "$app"
 
 if [[ -e "$out" ]]; then
   [[ -d "$out" && ! -L "$out" && -f "$out/Contents/Info.plist" ]] || {
