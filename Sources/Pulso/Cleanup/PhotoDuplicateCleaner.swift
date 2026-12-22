@@ -37,6 +37,8 @@ enum PhotoDuplicateCleaner {
         var outcome = Outcome()
         for copy in copies where copy.standardizedFileURL != keeper.standardizedFileURL {
             // Never trust the scan blindly: the files may have changed since.
+            // Two names for the same file: trashing one frees nothing.
+            if let a = ItemIdentity(path: keeper.path), a == ItemIdentity(path: copy.path) { outcome.skipped.append(copy); continue }
             guard fileManager.fileExists(atPath: keeper.path),
                   fileManager.contentsEqual(atPath: keeper.path, andPath: copy.path) else {
                 outcome.skipped.append(copy); continue

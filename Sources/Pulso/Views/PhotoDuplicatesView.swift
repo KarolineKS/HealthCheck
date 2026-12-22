@@ -166,6 +166,11 @@ struct PhotoDuplicatesView: View {
         return total.count == 1 ? "Mover 1 cópia para a Lixeira?" : "Mover \(total.count) cópias para a Lixeira?"
     }
 
+    /// What is on the screen, and so what the buttons act on: nobody confirms files they can't see.
+    static func shown(_ groups: [PhotoDuplicateGroup]) -> [PhotoDuplicateGroup] {
+        groups.prefix(30).map { PhotoDuplicateGroup(id: $0.id, fileSize: $0.fileSize, files: Array($0.files.prefix(40)), preview: $0.preview) }
+    }
+
     private func bulkTrashBar(_ groups: [PhotoDuplicateGroup]) -> some View {
         let total = copies(groups)
         return HStack(spacing: 12) {
@@ -287,8 +292,8 @@ struct PhotoDuplicatesView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let lastTrash { trashReceipt(lastTrash) }
-            if !report.groups.isEmpty { bulkTrashBar(report.groups) }
-            ForEach(Array(report.groups.prefix(30).enumerated()), id: \.element.id) { index, group in
+            if !report.groups.isEmpty { bulkTrashBar(Self.shown(report.groups)) }
+            ForEach(Array(Self.shown(report.groups).enumerated()), id: \.element.id) { index, group in
                 duplicateGroup(group, index: index)
             }
             if report.groups.count > 30 {
