@@ -12,17 +12,22 @@
 2. Abra o DMG e arraste o HealthCheck para a pasta Aplicativos.
 3. Na primeira abertura, o macOS avisa que não consegue verificar o desenvolvedor, porque a versão de testes ainda não é notarizada pela Apple. Abra **Ajustes do Sistema → Privacidade e Segurança**, role até o aviso do HealthCheck e clique em **Abrir mesmo assim**. Só é preciso na primeira vez.
 
+Depois disso o app se atualiza sozinho (dá para desligar em **Ajustes → Versão e atualizações**). Quem ainda está na 0.12 precisa baixar a versão nova à mão uma vez. Como o app ainda não é notarizado, o macOS pode pedir as permissões de novo depois de uma atualização.
+
+O que saiu em cada versão: [CHANGELOG.md](CHANGELOG.md).
+
 Precisa de um Mac com **Apple Silicon (M1 ou mais novo)** e **macOS 14 Sonoma** ou posterior.
 
 ## O que ele faz
 
 - **Visão geral e Diagnóstico**: nota de saúde de 0 a 100 e a lista do que resolver primeiro, cada item com botão para resolver.
+- **O que mudou no disco**: o que cresceu e o que diminuiu desde ontem e na última semana.
 - **Limpeza segura**: cache por app, Docker, fotos iguais e o que pesa no disco (Raio-X). Tudo vai para a Lixeira antes, com desfazer.
 - **Meus apps**: quanto cada app ocupa, quando foi usado, limpeza de cache e backup do app com as configurações numa pasta que tu escolhe.
 - **Itens de início**: liga e desliga o que abre junto com o Mac.
 - **Desempenho**: temperatura peça por peça em qualquer chip Apple, memória, CPU, GPU, processos e apps abertos.
 - **Bateria**: carga, saúde, ciclos e medição de consumo antes e depois.
-- **Doc**: assistente de IA que roda no próprio Mac e responde perguntas sobre ele, usando as leituras de verdade. O Doc é opcional: na tela **Doc**, clica em **Instalar** e o app baixa o modelo (1 GB no leve, para Macs de 8 GB; 2,3 GB no completo). Dá para remover quando quiser, e sem ele o resto do app funciona completo.
+- **Doc**: assistente de IA que roda no próprio Mac e responde perguntas sobre ele, usando as leituras de verdade. Depois de uma ação, mede de novo e conta o resultado. O Doc é opcional: na tela **Doc**, clica em **Instalar** e o app baixa o modelo (1 GB no leve, para Macs de 8 GB; 2,3 GB no completo). Dá para remover quando quiser, e sem ele o resto do app funciona completo.
 - **Glossário** com cada palavra técnica explicada, **avisos** quando algo sai do normal, **widget** e painel na **barra de menus**.
 
 <p>
@@ -33,7 +38,7 @@ Precisa de um Mac com **Apple Silicon (M1 ou mais novo)** e **macOS 14 Sonoma** 
 
 ## Privacidade
 
-Tudo roda no teu Mac, sem conta e sem enviar teus dados para a internet. A única coisa que o app baixa é o modelo do Doc, do Hugging Face, e só se tu clicar em Instalar; as perguntas e as leituras nunca saem do Mac. Nada é apagado, fechado ou desligado sem tu confirmar.
+Tudo roda no teu Mac, sem conta e sem enviar teus dados para a internet. O app só usa a internet para duas coisas: ver no GitHub se saiu versão nova, uma vez por dia (dá para desligar), e baixar o modelo do Doc do Hugging Face, se tu clicar em Instalar. As perguntas e as leituras nunca saem do Mac. Nada é apagado, fechado ou desligado sem tu confirmar.
 
 ## Conectar a outro assistente de IA (MCP)
 
@@ -70,6 +75,6 @@ Compilar, testar, gerar o DMG e preparar versões assinadas: [docs/DESENVOLVIMEN
 
 ---
 
-O Doc usa [MLX](https://github.com/ml-explore/mlx-swift) (MIT) e os modelos [Qwen3](https://huggingface.co/Qwen) (Apache 2.0). As licenças completas vão dentro do app, em `Contents/Resources/Licencas.txt`.
+O Doc usa [MLX](https://github.com/ml-explore/mlx-swift) (MIT) e os modelos [Qwen3](https://huggingface.co/Qwen) (Apache 2.0). As atualizações usam o [Sparkle](https://sparkle-project.org) (MIT). As licenças completas vão dentro do app, em `Contents/Resources/Licencas.txt`.
 
 © 2026 Karoline Kohls Stangherlin. Todos os direitos reservados.

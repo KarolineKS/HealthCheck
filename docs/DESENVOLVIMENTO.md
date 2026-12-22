@@ -50,9 +50,29 @@ O teste do download de verdade (cerca de 1 GB) só roda quando pedido:
 HEALTHCHECK_BAIXAR_EM=/tmp/doc-teste swift test --filter DocRealDownloadTests
 ```
 
-## Preparar uma versão pública
+## Publicar uma versão sem conta da Apple
 
-A distribuição é direta, fora da Mac App Store. O monitoramento do HealthCheck depende de observar processos e portas do sistema e conversar com o Docker; este pacote não habilita o App Sandbox. A versão pública é assinada com Developer ID, com Hardened Runtime, e notarizada pela Apple.
+É o jeito atual. Escreva a seção da versão no `CHANGELOG.md` e rode, com um número de build maior que o da versão anterior:
+
+```sh
+./scripts/package.sh 0.13.0 18
+```
+
+O script gera em `dist/releases/0.13.0/` o DMG, o `appcast.xml` assinado, as notas e o `SHA256SUMS`, e mostra o comando `gh release create` para publicar. Ele não publica nada sozinho. Os três arquivos têm de ir juntos na release, e ela não pode ser *pre-release*: os apps instalados leem `releases/latest/download/appcast.xml`.
+
+### Chave das atualizações
+
+O [Sparkle](https://sparkle-project.org/documentation/) só instala versões assinadas com a chave privada do projeto, que fica no Chaves da mantenedora, na conta `healthcheck`. A chave pública está em `distribution/Info.plist`. Guarde uma cópia da privada num lugar seguro, fora do repositório: sem ela, quem já instalou o app deixa de receber atualizações.
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account healthcheck -x <arquivo-fora-do-repositório>
+```
+
+O app assinado só localmente ganha uma identidade nova a cada build, então o macOS pode pedir as permissões de novo depois de atualizar. Isso só se resolve com o Developer ID, abaixo.
+
+## Preparar uma versão notarizada
+
+A distribuição é direta, fora da Mac App Store. O monitoramento do HealthCheck depende de observar processos e portas do sistema e conversar com o Docker; este pacote não habilita o App Sandbox. A versão notarizada é assinada com Developer ID, com Hardened Runtime, e notarizada pela Apple.
 
 1. Instale o certificado **Developer ID Application** com sua chave privada no Chaves do Mac. O identificador do pacote é `io.github.karolineks.healthcheck`; não troque, porque as preferências e as permissões dependem dele.
 2. Crie um perfil do notarytool no Chaves. O comando abaixo pede as credenciais de forma interativa; não grave a senha em scripts nem no repositório.
@@ -71,7 +91,7 @@ A distribuição é direta, fora da Mac App Store. O monitoramento do HealthChec
    ./scripts/release.sh 0.1.0 1
    ```
 
-   O script assina o app, empacota e assina o DMG, espera a resposta da Apple, anexa o ticket ao DMG e verifica assinatura, ticket e Gatekeeper. Se passar, os arquivos de distribuição ficam em `dist/releases/0.1.0/`: publique `HealthCheck-0.1.0.dmg` e, opcionalmente, `SHA256SUMS`. O JSON da submissão é para diagnóstico local. Se houver falha, o script indica onde deixou os arquivos de diagnóstico. Não distribua o resultado de uma execução que falhou.
+   O script assina o app, empacota e assina o DMG, espera a resposta da Apple, anexa o ticket ao DMG e verifica assinatura, ticket e Gatekeeper. Se passar, os arquivos de distribuição ficam em `dist/releases/0.1.0/`: publique `HealthCheck-0.1.0.dmg`, `appcast.xml` e `SHA256SUMS`. O JSON da submissão é para diagnóstico local. Se houver falha, o script indica onde deixou os arquivos de diagnóstico. Não distribua o resultado de uma execução que falhou.
 
 4. Abra o DMG baixado em um Mac que não foi usado para compilar o app e arraste o HealthCheck para Aplicativos. Teste o lançamento, a instalação do Doc e as telas sem desligar o Gatekeeper. Se puder, inclua um Mac com 8 GB de memória, que usa o Doc leve.
 
