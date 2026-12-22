@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 version="${1:-0.1.0}"
 build="${2:-1}"
-bundle_id="${PULSO_BUNDLE_ID:-local.pulso.app}"
+bundle_id="${HEALTHCHECK_BUNDLE_ID:-io.github.karolineks.healthcheck}"
 out="${3:-$root/dist/HealthCheck.app}"
 if (( $# > 3 )) || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[1-9][0-9]*$ && "$bundle_id" =~ ^[[:alnum:]-]+(\.[[:alnum:]-]+)+$ && "$out" = *.app ]]; then
   printf '%s\n' 'Uso: scripts/build-app.sh [versão X.Y.Z] [build numérico] [destino.app]' >&2
@@ -13,7 +13,7 @@ fi
 cd "$root"
 mkdir -p "$(dirname "$out")"
 out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
-work="$(mktemp -d "$(dirname "$out")/.pulso-build.XXXXXX")"
+work="$(mktemp -d "$(dirname "$out")/.healthcheck-build.XXXXXX")"
 cleanup() {
   if [[ -e "$work/previous.app" && ! -e "$out" ]]; then
     mv "$work/previous.app" "$out" || { echo "Pacote anterior preservado em $work/previous.app" >&2; return; }
@@ -27,16 +27,16 @@ app="$work/HealthCheck.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/HealthCheck.iconset"
 
 # Apple Silicon only: the Doc's model runs on MLX, which has no Intel version. The default is optimized, for
-# distribution; PULSO_CONFIGURATION=debug reuses the development build for a quick local check.
-config="${PULSO_CONFIGURATION:-release}"
+# distribution; HEALTHCHECK_CONFIGURATION=debug reuses the development build for a quick local check.
+config="${HEALTHCHECK_CONFIGURATION:-release}"
 scratch="$root/dist/.swift-build-arm64"
 if [[ "$config" == debug ]]; then scratch="$root/.build"; fi
-flags=(--scratch-path "$scratch" --configuration "$config" --arch arm64 --product Pulso)
-if [[ "${PULSO_INCREMENTAL_RELEASE:-0}" == 1 ]]; then flags+=(-j 2 -Xswiftc -no-whole-module-optimization); fi
+flags=(--scratch-path "$scratch" --configuration "$config" --arch arm64 --product HealthCheck)
+if [[ "${HEALTHCHECK_INCREMENTAL_RELEASE:-0}" == 1 ]]; then flags+=(-j 2 -Xswiftc -no-whole-module-optimization); fi
 swift build "${flags[@]}"
 bin="$(swift build "${flags[@]}" --show-bin-path)"
-cp "$bin/Pulso" "$app/Contents/MacOS/Pulso"
-/usr/bin/strip -S -x "$app/Contents/MacOS/Pulso"
+cp "$bin/HealthCheck" "$app/Contents/MacOS/HealthCheck"
+/usr/bin/strip -S -x "$app/Contents/MacOS/HealthCheck"
 # The Doc's code for the graphics chip. Without it the Doc can't start.
 gpu="$bin/mlx-swift_Cmlx.bundle"
 [[ -n "$(find "$gpu" -name default.metallib 2>/dev/null)" ]] || {
@@ -51,8 +51,8 @@ gpu="$bin/mlx-swift_Cmlx.bundle"
     cat "$file"
   done
 } > "$app/Contents/Resources/Licencas.txt"
-/usr/bin/lipo "$app/Contents/MacOS/Pulso" -verify_arch arm64
-chmod 755 "$app/Contents/MacOS/Pulso"
+/usr/bin/lipo "$app/Contents/MacOS/HealthCheck" -verify_arch arm64
+chmod 755 "$app/Contents/MacOS/HealthCheck"
 icon="$root/distribution/HealthCheck.png"
 for nominal in 16 32 128 256 512; do
   /usr/bin/sips -z "$nominal" "$nominal" "$icon" --out "$work/HealthCheck.iconset/icon_${nominal}x${nominal}.png" >/dev/null
@@ -69,12 +69,12 @@ plist="$app/Contents/Info.plist"
 /usr/bin/plutil -lint "$plist"
 
 # Desktop widget (WidgetKit extension), built straight with swiftc.
-appex="$app/Contents/PlugIns/PulsoWidget.appex"
+appex="$app/Contents/PlugIns/HealthCheckWidget.appex"
 mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
 /usr/bin/sips -z 96 96 "$icon" --out "$appex/Contents/Resources/CheckupWidgetIcon.png" >/dev/null
 sdk="$(xcrun --show-sdk-path --sdk macosx)"
 xcrun swiftc -parse-as-library -application-extension -O -target arm64-apple-macos14.0 -sdk "$sdk" \
-  -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/PulsoWidget.swift" "$root/Sources/Pulso/Shared/WidgetSnapshot.swift" "$root/Sources/Pulso/Shared/CPUTemperatureReader.swift" -o "$appex/Contents/MacOS/PulsoWidget"
+  -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/HealthCheckWidget.swift" "$root/Sources/HealthCheck/Shared/WidgetSnapshot.swift" "$root/Sources/HealthCheck/Shared/CPUTemperatureReader.swift" -o "$appex/Contents/MacOS/HealthCheckWidget"
 wplist="$appex/Contents/Info.plist"
 cat > "$wplist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -82,10 +82,10 @@ cat > "$wplist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
   <key>CFBundleDisplayName</key><string>HealthCheck</string>
-  <key>CFBundleExecutable</key><string>PulsoWidget</string>
+  <key>CFBundleExecutable</key><string>HealthCheckWidget</string>
   <key>CFBundleIdentifier</key><string>$bundle_id.widget</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>PulsoWidget</string>
+  <key>CFBundleName</key><string>HealthCheckWidget</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build</string>
@@ -105,7 +105,7 @@ if [[ -e "$out" ]]; then
     printf 'Recusando substituir um caminho que não é um bundle: %s\n' "$out" >&2; exit 1;
   }
   prior="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$out/Contents/Info.plist")"
-  [[ "$prior" == Pulso ]] || { printf 'Recusando substituir um app que não é Pulso: %s\n' "$out" >&2; exit 1; }
+  [[ "$prior" == HealthCheck || "$prior" == Pulso ]] || { printf 'Recusando substituir um app que não é HealthCheck: %s\n' "$out" >&2; exit 1; }
   mv "$out" "$work/previous.app"
 fi
 mv "$app" "$out"

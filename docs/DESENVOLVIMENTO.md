@@ -1,6 +1,6 @@
 # Desenvolvimento
 
-Como compilar, testar e gerar versões do HealthCheck. O projeto ainda usa nomes técnicos antigos (pasta `Sources/Pulso`, identificador `local.pulso.app`) para preservar preferências e histórico.
+Como compilar, testar e gerar versões do HealthCheck. Até a 0.12 o projeto se chamava Pulso por dentro; `LegacyMigration.swift` traz as preferências e o histórico de quem atualiza.
 
 ## Fluxo de trabalho
 
@@ -36,12 +36,12 @@ No teste do pacote, confira se o app abre pelo Finder, se o Dock tem o ícone e 
 
 ## O Doc
 
-O modelo roda dentro do app, com MLX (`Sources/Pulso/Doc`). O instalador baixa uma revisão fixa do Hugging Face e confere tamanho e SHA-256 de cada arquivo; para trocar de modelo, atualize a lista em `DocModel.swift`. Os modelos ficam em `~/Library/Application Support/HealthCheck/Doc/models`. A variável `HEALTHCHECK_DOC_DIR` aponta para outra pasta, útil para ver a tela de instalação sem mexer na cópia de uso.
+O modelo roda dentro do app, com MLX (`Sources/HealthCheck/Doc`). O instalador baixa uma revisão fixa do Hugging Face e confere tamanho e SHA-256 de cada arquivo; para trocar de modelo, atualize a lista em `DocModel.swift`. Os modelos ficam em `~/Library/Application Support/HealthCheck/Doc/models`. A variável `HEALTHCHECK_DOC_DIR` aponta para outra pasta, útil para ver a tela de instalação sem mexer na cópia de uso.
 
 Para comparar respostas entre versões, passe uma lista JSON de perguntas. O comando só lê o Mac e imprime uma linha por resposta, com os tempos:
 
 ```sh
-dist/HealthCheck.app/Contents/MacOS/Pulso --testar-doc perguntas.json
+dist/HealthCheck.app/Contents/MacOS/HealthCheck --testar-doc perguntas.json
 ```
 
 O teste do download de verdade (cerca de 1 GB) só roda quando pedido:
@@ -54,20 +54,20 @@ HEALTHCHECK_BAIXAR_EM=/tmp/doc-teste swift test --filter DocRealDownloadTests
 
 A distribuição é direta, fora da Mac App Store. O monitoramento do HealthCheck depende de observar processos e portas do sistema e conversar com o Docker; este pacote não habilita o App Sandbox. A versão pública é assinada com Developer ID, com Hardened Runtime, e notarizada pela Apple.
 
-1. Instale o certificado **Developer ID Application** com sua chave privada no Chaves do Mac. Escolha um identificador de pacote definitivo, próprio do projeto, e mantenha-o nas próximas versões.
+1. Instale o certificado **Developer ID Application** com sua chave privada no Chaves do Mac. O identificador do pacote é `io.github.karolineks.healthcheck`; não troque, porque as preferências e as permissões dependem dele.
 2. Crie um perfil do notarytool no Chaves. O comando abaixo pede as credenciais de forma interativa; não grave a senha em scripts nem no repositório.
 
    ```sh
-   xcrun notarytool store-credentials pulso-notary
+   xcrun notarytool store-credentials healthcheck-notary
    security find-identity -v -p codesigning
    ```
 
 3. Passe os valores reais. O script envia o DMG à Apple para notarização. Ele **não** publica uma release nem carrega arquivos para o GitHub.
 
    ```sh
-   export PULSO_BUNDLE_ID='<identificador-definitivo>'
+   export HEALTHCHECK_BUNDLE_ID='<identificador-definitivo>'
    export DEVELOPER_ID_APPLICATION='<nome completo Developer ID Application: …>'
-   export NOTARY_PROFILE='pulso-notary'
+   export NOTARY_PROFILE='healthcheck-notary'
    ./scripts/release.sh 0.1.0 1
    ```
 

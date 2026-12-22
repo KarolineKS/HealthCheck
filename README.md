@@ -40,7 +40,7 @@ Tudo roda no teu Mac, sem conta e sem enviar teus dados para a internet. A únic
 O HealthCheck também é um servidor MCP: assistentes como Claude, Cursor e Codex conseguem consultar a saúde do Mac. Pelo MCP tudo é só leitura.
 
 ```sh
-claude mcp add healthcheck -- /Applications/HealthCheck.app/Contents/MacOS/Pulso --mcp
+claude mcp add healthcheck -- /Applications/HealthCheck.app/Contents/MacOS/HealthCheck --mcp
 ```
 
 Ferramentas: `health_check` (nota e problemas), `vitals`, `ask_about_mac`, `top_apps` e `glossary`. O app mostra o passo a passo em **Dicas → Conectar**.

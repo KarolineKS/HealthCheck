@@ -7,10 +7,10 @@ build="${2:-}"
 if (( $# != 2 )) || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[1-9][0-9]*$ ]]; then
   echo 'Uso: scripts/release.sh X.Y.Z NÚMERO_DO_BUILD' >&2; exit 2
 fi
-: "${PULSO_BUNDLE_ID:?Defina o identificador definitivo do pacote}"
+: "${HEALTHCHECK_BUNDLE_ID:?Defina o identificador definitivo do pacote}"
 : "${DEVELOPER_ID_APPLICATION:?Defina a identidade Developer ID Application do Chaves}"
 : "${NOTARY_PROFILE:?Defina o perfil do notarytool no Chaves}"
-[[ "$PULSO_BUNDLE_ID" != local.* ]] || { echo 'Escolha um bundle ID definitivo, não local.*' >&2; exit 2; }
+[[ "$HEALTHCHECK_BUNDLE_ID" != local.* ]] || { echo 'Escolha um bundle ID definitivo, não local.*' >&2; exit 2; }
 [[ "$DEVELOPER_ID_APPLICATION" == 'Developer ID Application: '* ]] || {
   echo 'A assinatura exige um certificado Developer ID Application, não Apple Development.' >&2; exit 2;
 }
@@ -27,11 +27,11 @@ app="$work/HealthCheck.app"
 dmg="$work/HealthCheck-$version.dmg"
 "$root/scripts/build-app.sh" "$version" "$build" "$app"
 # Inside out: Apple refuses the app if the widget inside it still has the local signature.
-/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Widget.entitlements" "$app/Contents/PlugIns/PulsoWidget.appex"
+/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Widget.entitlements" "$app/Contents/PlugIns/HealthCheckWidget.appex"
 /usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Release.entitlements" "$app"
 /usr/bin/codesign --verify --strict "$app"
 "$root/scripts/make-dmg.sh" "$app" "$dmg"
-/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --timestamp --identifier "$PULSO_BUNDLE_ID.dmg" "$dmg"
+/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --timestamp --identifier "$HEALTHCHECK_BUNDLE_ID.dmg" "$dmg"
 /usr/bin/codesign --verify --strict "$dmg"
 
 submission="$work/notary-submission.json"

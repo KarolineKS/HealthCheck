@@ -7,11 +7,11 @@
   <key>CFBundleDisplayName</key>
   <string>HealthCheck</string>
   <key>CFBundleExecutable</key>
-  <string>Pulso</string>
+  <string>HealthCheck</string>
   <key>CFBundleIconFile</key>
   <string>HealthCheck.icns</string>
   <key>CFBundleIdentifier</key>
-  <string>local.pulso.app</string>
+  <string>io.github.karolineks.healthcheck</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
