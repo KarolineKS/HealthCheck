@@ -4,20 +4,32 @@ import Darwin
 enum Fmt {
     /// RAM-style sizes (powers of 1024), like Activity Monitor.
     static func memory<T: BinaryInteger>(_ bytes: T) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .memory)
+        bytesText(Int64(clamping: bytes), .memory)
     }
 
     /// Disk-style sizes (powers of 1000), like Finder.
     static func disk<T: BinaryInteger>(_ bytes: T) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        bytesText(Int64(clamping: bytes), .file)
+    }
+
+    private static func bytesText(_ bytes: Int64, _ style: ByteCountFormatter.CountStyle) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = style
+        formatter.allowsNonnumericFormatting = false // "0 KB", not "Zero KB"
+        return formatter.string(fromByteCount: bytes)
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {
-        disk(Int64(max(0, bytesPerSecond))) + "/s"
+        disk(Int64(clamping: Int(bytesPerSecond.isFinite ? min(max(0, bytesPerSecond), 1e15) : 0))) + "/s"
     }
 
     static func percent(_ value: Double, decimals: Int = 0) -> String {
-        String(format: "%.\(decimals)f%%", value)
+        number(value, decimals: decimals) + "%"
+    }
+
+    /// Same decimal separator as the byte sizes beside it.
+    static func number(_ value: Double, decimals: Int = 0) -> String {
+        String(format: "%.\(decimals)f", locale: .current, value)
     }
 
     static func relative(_ date: Date) -> String {
