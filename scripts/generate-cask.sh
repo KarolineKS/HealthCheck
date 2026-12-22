@@ -20,6 +20,7 @@ cask "healthcheck" do
   desc "Local macOS dashboard for system resources, processes, ports, and Docker"
   homepage "$homepage"
 
+  auto_updates true
   depends_on macos: :sonoma
   depends_on arch: :arm64
 
