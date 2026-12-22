@@ -295,7 +295,7 @@ final class CheckupStore {
         if background.count > 12 {
             list.append(Finding(id: "startup-many", level: .tip, symbol: "list.bullet.indent",
                                 title: "\(background.count) serviços iniciam sozinhos com o Mac",
-                                detail: "Atualizadores (Google, Zoom, Adobe) e ajudantes rodam o tempo todo. Revise os que você não usa.",
+                                detail: "Atualizadores (Google, Zoom, Adobe) e ajudantes rodam o tempo todo. Revise os que tu não usa.",
                                 actions: [.openPane("startup"), .settings("loginItems")]))
         }
 

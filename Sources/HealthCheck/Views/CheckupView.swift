@@ -275,7 +275,7 @@ struct StartupItemsView: View {
     private func isOn(_ item: StartupItem) -> Bool { !disabled.contains(item.label) }
 
     var body: some View {
-        Page("Itens de início", subtitle: "Escolha o que abre sozinho quando você liga o Mac.",
+        Page("Itens de início", subtitle: "Escolha o que abre sozinho quando tu liga o Mac.",
              symbol: "power", accent: .processes) {
             HStack {
                 if loading || busy != nil { ProgressView().controlSize(.small) }
@@ -333,7 +333,7 @@ struct StartupItemsView: View {
     // MARK: Apps
 
     private var loginAppsCard: some View {
-        Card(title: "Apps que abrem quando você entra", symbol: "macwindow.on.rectangle", accent: .processes) {
+        Card(title: "Apps que abrem quando tu entra", symbol: "macwindow.on.rectangle", accent: .processes) {
             if let apps {
                 if apps.isEmpty {
                     Text("Nenhum app abre sozinho. Use “Adicionar app” para escolher algum.").font(.callout).foregroundStyle(.secondary)
@@ -374,7 +374,7 @@ struct StartupItemsView: View {
             if let error = await StartupControl.setLoginApp(app, enabled: on) {
                 message = "Não consegui mudar \(app.name): \(error)"
             } else {
-                message = on ? "\(app.name) vai abrir quando você ligar o Mac." : "\(app.name) não abre mais sozinho."
+                message = on ? "\(app.name) vai abrir quando tu ligar o Mac." : "\(app.name) não abre mais sozinho."
             }
             apps = await StartupControl.loginApps()
             busy = nil

@@ -422,7 +422,7 @@ enum Scanner {
             return CleanupItem(url: url, name: url.lastPathComponent, detail: nil, size: size, safety: .review, lastUsed: used)
         }
         return CleanupCategory(id: "downloads", title: "Downloads antigos",
-                               subtitle: "Arquivos em Downloads que você não abre há mais de \(days) dias.",
+                               subtitle: "Arquivos em Downloads que tu não abre há mais de \(days) dias.",
                                symbol: "arrow.down.circle", items: items.sorted { $0.size > $1.size })
     }
 

@@ -281,7 +281,7 @@ final class ProcessStore {
               let started = process.started,
               proc_pidinfo(process.pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
               info.pbi_uid == process.uid, ProcessSampler.startTime(info) == started else {
-            lastError = "O processo mudou ou não pertence a você. Atualize a lista e confira antes de encerrar."
+            lastError = "O processo mudou ou não é teu. Atualize a lista e confira antes de encerrar."
             return false
         }
         if !force, let app = NSRunningApplication(processIdentifier: process.pid) {

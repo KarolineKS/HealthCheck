@@ -201,7 +201,7 @@ struct MemoryView: View {
 
             Card(title: "Quem está usando mais memória", symbol: "person.3", accent: .memory) {
                 if let error = processes.lastError { Banner(text: error) { processes.lastError = nil } }
-                Text("“Encerrar” pede para o app fechar normalmente — ele pode perguntar se você quer salvar.")
+                Text("“Encerrar” pede para o app fechar normalmente — ele pode perguntar se tu quer salvar.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(processes.topMemory(limit: 12)) { process in
                     ProcessRow(process: process, value: Fmt.memory(process.memory)) {

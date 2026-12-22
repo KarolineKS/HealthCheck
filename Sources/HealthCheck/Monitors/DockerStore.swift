@@ -137,7 +137,7 @@ enum DockerCleanup: String, CaseIterable, Identifiable {
         case .stoppedContainers:
             "Remover um container apaga os dados gravados nele fora dos volumes. Não inclui pausados nem reiniciando."
         case .unusedImages:
-            "Nenhum container referencia essas imagens. Você pode precisar baixá-las ou reconstruí-las."
+            "Nenhum container referencia essas imagens. Pode ser preciso baixá-las ou reconstruí-las."
         case .unusedVolumes:
             "Sem container não quer dizer descartável. Estes volumes podem guardar bancos, uploads ou outros dados."
         }

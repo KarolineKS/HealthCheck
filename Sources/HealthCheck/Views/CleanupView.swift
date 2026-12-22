@@ -66,7 +66,7 @@ struct CleanupView: View {
                         EmptyState(symbol: "sparkle.magnifyingglass",
                                    title: store.lastScan == nil ? "Pronto para analisar" : "Nada para limpar",
                                    message: store.lastScan == nil
-                                       ? "A análise só lê o disco: nada é apagado até você escolher e confirmar."
+                                       ? "A análise só lê o disco: nada é apagado até tu escolher e confirmar."
                                        : "Não achei nada acima de 1 MB nas categorias conhecidas.")
                     }
                 }
@@ -99,7 +99,7 @@ struct CleanupView: View {
                 }
             }
         } message: {
-            Text("Tudo o que está na Lixeira — inclusive o que você jogou lá fora do HealthCheck — será apagado para sempre. Na primeira vez, o macOS pergunta se o HealthCheck pode controlar o Finder: clique em Permitir.")
+            Text("Tudo o que está na Lixeira — inclusive o que tu jogou lá fora do HealthCheck — será apagado para sempre. Na primeira vez, o macOS pergunta se o HealthCheck pode controlar o Finder: clique em Permitir.")
         }
         .confirmationDialog("Restaurar \(unverified?.name ?? "")?", isPresented: Binding(
             get: { unverified != nil }, set: { if !$0 { unverified = nil } })) {
