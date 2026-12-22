@@ -27,6 +27,8 @@ struct CleanupItem: Identifiable, Hashable {
     let size: Int64
     let safety: Safety
     let lastUsed: Date?
+    /// Which file was measured, so a different one that takes its place later is never deleted for it.
+    var identity: ItemIdentity? = nil
 
     var id: String { url.path }
 }
@@ -39,18 +41,6 @@ struct CleanupCategory: Identifiable {
     var items: [CleanupItem]
 
     var total: Int64 { items.reduce(0) { $0 + $1.size } }
-}
-
-struct TrashRecord: Codable, Identifiable, Hashable {
-    let id: UUID
-    let original: String
-    let trashed: String
-    let size: Int64
-    let date: Date
-    var restored: Bool
-
-    var name: String { (original as NSString).lastPathComponent }
-    var canRestore: Bool { !restored && FileManager.default.fileExists(atPath: trashed) }
 }
 
 struct CleanupReceipt {
@@ -97,7 +87,10 @@ final class CleanupStore {
     private(set) var isScanning = false
     private(set) var scanStatus = ""
     private(set) var lastScan: Date?
-    private(set) var trashSize: Int64 = 0
+    /// nil when macOS doesn't let the app look inside the Trash (no Full Disk Access). Never confuse it with "empty".
+    private(set) var trashSize: Int64?
+    /// Set when Finder automation was refused, so the screen can offer the right settings page.
+    private(set) var needsFinderPermission = false
     private(set) var history: [TrashRecord] = []
     private(set) var lastReceipt: CleanupReceipt?
     var selection = Set<String>()
@@ -107,15 +100,18 @@ final class CleanupStore {
     private var historyURL: URL {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Pulso", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if !AppMode.isReadOnly { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         return folder.appendingPathComponent("historico-limpeza.json")
     }
 
     init() {
-        if let data = try? Data(contentsOf: historyURL),
-           let records = try? JSONDecoder().decode([TrashRecord].self, from: data) {
-            history = records
+        guard !AppMode.isReadOnly else {
+            history = (try? JSONDecoder().decode([TrashRecord].self, from: Data(contentsOf: historyURL))) ?? []
+            return
         }
+        let loaded = TrashHistoryFile.load(historyURL)
+        history = loaded.records
+        if loaded.damaged { message = "Parte do histórico de limpeza não pôde ser lida e foi guardada à parte." }
     }
 
     var selectedItems: [CleanupItem] {
@@ -157,6 +153,9 @@ final class CleanupStore {
             var category = await Task.detached(priority: .userInitiated) { step() }.value
             // A big file in Downloads shows up once, in the first category that finds it.
             category.items.removeAll { seen.contains($0.id) }
+            for index in category.items.indices {
+                category.items[index].identity = ItemIdentity(path: category.items[index].url.path)
+            }
             seen.formUnion(category.items.map(\.id))
             if !category.items.isEmpty {
                 found.append(category)
@@ -164,11 +163,11 @@ final class CleanupStore {
             }
         }
         categories = found
-        trashSize = await Task.detached { Scanner.size(of: Scanner.trashURL) }.value
+        trashSize = await Task.detached { TrashEmptier.size() }.value
     }
 
     func refreshTrashSize() async {
-        trashSize = await Task.detached { Scanner.size(of: Scanner.trashURL) }.value
+        trashSize = await Task.detached { TrashEmptier.size() }.value
     }
 
     // MARK: Removing
@@ -178,8 +177,9 @@ final class CleanupStore {
         let items = selectedItems
         guard !items.isEmpty, !isWorking, !isScanning else { return }
         isWorking = true
+        message = nil
         defer { isWorking = false }
-        let before = DiskReader.read()
+        let before = await DiskReader.readInBackground()
         var succeeded = Set<String>()
         var failures: [String] = []
         for item in items {
@@ -188,14 +188,17 @@ final class CleanupStore {
                 try FileManager.default.trashItem(at: item.url, resultingItemURL: &resulting)
                 succeeded.insert(item.id)
                 if let path = resulting?.path {
+                    let identity = ItemIdentity(path: path)
                     history.insert(TrashRecord(id: UUID(), original: item.url.path, trashed: path, size: item.size,
-                                               date: Date(), restored: false), at: 0)
+                                               date: Date(), restored: false,
+                                               volume: identity?.volume, inode: identity?.inode), at: 0)
                 }
             } catch {
                 failures.append(item.name)
             }
         }
-        finish(action: .trash, succeeded: succeeded, failures: failures, before: before)
+        saveHistory() // before anything slow: the undo must survive a quit right after the cleanup
+        await finish(action: .trash, succeeded: succeeded, failures: failures, before: before)
     }
 
     /// Only offered after an explicit confirmation.
@@ -203,53 +206,81 @@ final class CleanupStore {
         let items = selectedItems
         guard !items.isEmpty, !isWorking, !isScanning else { return }
         isWorking = true
+        message = nil
         defer { isWorking = false }
-        let before = DiskReader.read()
-        let urls = items.map(\.url)
-        let failed = await Task.detached { () -> Set<String> in
-            Set(urls.compactMap { url in
-                do { try FileManager.default.removeItem(at: url); return nil } catch { return url.path }
-            })
-        }.value
-        finish(action: .delete, succeeded: Set(items.map(\.id)).subtracting(failed),
-               failures: items.filter { failed.contains($0.id) }.map(\.name), before: before)
+        let before = await DiskReader.readInBackground()
+        let (failed, changed) = await Task.detached { Self.deletePermanently(items) }.value
+        await finish(action: .delete, succeeded: Set(items.map(\.id)).subtracting(failed).subtracting(changed),
+                     failures: items.filter { failed.contains($0.id) }.map(\.name)
+                        + items.filter { changed.contains($0.id) }.map { "\($0.name) (mudou desde a análise, não apagado)" },
+                     before: before)
     }
 
-    func restore(_ record: TrashRecord) {
+    /// Deletes only what is still the same file that was analysed.
+    nonisolated static func deletePermanently(_ items: [CleanupItem]) -> (failed: Set<String>, changed: Set<String>) {
+        var failed = Set<String>(), changed = Set<String>()
+        for item in items {
+            guard let identity = item.identity, ItemIdentity(path: item.url.path) == identity else {
+                changed.insert(item.id)
+                continue
+            }
+            do { try FileManager.default.removeItem(at: item.url) } catch { failed.insert(item.id) }
+        }
+        return (failed, changed)
+    }
+
+    /// `trustingPath`: the person accepted restoring a record from an old version, which can't be verified.
+    func restore(_ record: TrashRecord, trustingPath: Bool = false) {
         guard let index = history.firstIndex(of: record) else { return }
+        switch record.restoreCheck {
+        case .ready: break
+        case .unverified where trustingPath: break
+        case .unverified: return
+        case .otherItem:
+            message = "Na Lixeira, nesse lugar, está outro item com o mesmo nome. O item limpo não está mais lá."
+            return
+        case .gone:
+            message = "\(record.name) não está mais na Lixeira."
+            return
+        }
         let destination = URL(fileURLWithPath: record.original)
+        guard !FileManager.default.fileExists(atPath: destination.path) else {
+            message = "Já existe outro \(record.name) no lugar de origem (o app pode ter criado de novo). Não troquei nada; o antigo continua na Lixeira."
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: URL(fileURLWithPath: record.trashed), to: destination)
             history[index].restored = true
-            saveHistory()
             message = "\(record.name) voltou para \(Fmt.shortPath(destination.deletingLastPathComponent().path))."
+            saveHistory()
         } catch {
             message = "Não deu para restaurar \(record.name): \(error.localizedDescription)"
         }
     }
 
-    /// Empties the Trash through Finder, exactly as the Finder menu does.
-    func emptyTrash() async {
-        guard !isWorking, !isScanning else { return }
+    /// Empties the Trash through Finder, exactly as the Finder menu does. Returns what really happened.
+    @discardableResult
+    func emptyTrash() async -> TrashEmptier.Outcome {
+        guard !isWorking, !isScanning else { return .failed("outra limpeza está em andamento. Espere ela terminar.") }
         isWorking = true
         defer { isWorking = false }
-        let before = DiskReader.read()
-        guard let finder = NSAppleScript(source: "tell application \"Finder\" to empty trash") else {
-            message = "Não foi possível preparar o comando do Finder."
-            return
-        }
-        var error: NSDictionary?
-        finder.executeAndReturnError(&error)
-        if let error {
-            lastReceipt = nil
-            message = "O Finder não confirmou o esvaziamento: \(error[NSAppleScript.errorMessage] as? String ?? "permissão negada")."
+        needsFinderPermission = false
+        lastReceipt = nil
+        let before = await DiskReader.readInBackground()
+        let outcome = await TrashEmptier.empty()
+        if outcome.isEmpty {
+            message = outcome == .alreadyEmpty ? outcome.message + "." : nil
+            if outcome != .alreadyEmpty {
+                lastReceipt = CleanupReceipt(action: .emptyTrash, categories: [], failedNames: [], diskBefore: before,
+                                             diskAfter: await DiskReader.readInBackground(), date: Date())
+            }
         } else {
-            message = nil
-            lastReceipt = CleanupReceipt(action: .emptyTrash, categories: [], failedNames: [],
-                                         diskBefore: before, diskAfter: DiskReader.read(), date: Date())
+            needsFinderPermission = outcome == .denied
+            message = outcome.message
         }
         await refreshTrashSize()
+        return outcome
     }
 
     func clearHistory() {
@@ -257,22 +288,26 @@ final class CleanupStore {
         saveHistory()
     }
 
-    private func finish(action: CleanupReceipt.Action, succeeded: Set<String>, failures: [String], before: DiskSnapshot) {
+    private func finish(action: CleanupReceipt.Action, succeeded: Set<String>, failures: [String], before: DiskSnapshot) async {
+        let after = await DiskReader.readInBackground()
         lastReceipt = CleanupReceipt(action: action, categories: CleanupReceipt.summarize(categories, succeeded: succeeded),
-                                     failedNames: failures, diskBefore: before, diskAfter: DiskReader.read(), date: Date())
+                                     failedNames: failures, diskBefore: before, diskAfter: after, date: Date())
         for index in categories.indices {
             categories[index].items.removeAll { succeeded.contains($0.id) }
         }
         categories.removeAll { $0.items.isEmpty }
         selection.subtract(succeeded)
-        saveHistory()
-        message = nil
         Task { await refreshTrashSize() }
     }
 
     private func saveHistory() {
         if history.count > 500 { history = Array(history.prefix(500)) }
-        if let data = try? JSONEncoder().encode(history) { try? data.write(to: historyURL) }
+        guard !AppMode.isReadOnly else { return }
+        do {
+            try TrashHistoryFile.save(history, to: historyURL)
+        } catch {
+            message = "Não consegui salvar o histórico de limpeza: \(error.localizedDescription) O desfazer desta limpeza pode não ficar disponível depois de fechar o app."
+        }
     }
 }
 
@@ -447,11 +482,21 @@ enum Scanner {
     }
 
     /// When the project itself (not its dependencies) last changed.
-    private static func projectLastTouched(_ project: URL) -> Date? {
-        let ignore: Set<String> = ["node_modules", ".venv", "venv", "vendor", "target", "Pods", ".git"]
-        return children(of: project)
-            .filter { !ignore.contains($0.lastPathComponent) }
-            .compactMap(lastModified)
-            .max()
+    /// Looks inside its folders too: editing `src/app/page.tsx` doesn't change the date of `src`.
+    static func projectLastTouched(_ project: URL) -> Date? {
+        let ignore: Set<String> = ["node_modules", ".venv", "venv", "vendor", "target", "Pods", ".git", ".next", "dist", "build"]
+        // Every commit, checkout or `git add` rewrites the index.
+        var newest = lastModified(project.appendingPathComponent(".git/index"))
+        guard let walker = FileManager.default.enumerator(at: project, includingPropertiesForKeys: [.contentModificationDateKey, .isDirectoryKey],
+                                                          options: [.skipsPackageDescendants]) else { return newest }
+        var seen = 0
+        for case let url as URL in walker {
+            if ignore.contains(url.lastPathComponent) { walker.skipDescendants(); continue }
+            if walker.level >= 6 { walker.skipDescendants() }
+            seen += 1
+            if seen > 5_000 { return Date() } // too big to be sure: better to treat it as in use
+            if let date = lastModified(url), date > newest ?? .distantPast { newest = date }
+        }
+        return newest
     }
 }

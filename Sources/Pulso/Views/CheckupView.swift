@@ -55,7 +55,7 @@ struct ActionButton: View {
         case .reveal(let path):
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         case .emptyTrash:
-            let before = cleanup.trashSize
+            let before = (cleanup.trashSize ?? 0)
             await cleanup.emptyTrash()
             system.refreshDisk()
             done = "Lixeira vazia · \(Fmt.disk(before)) liberados"

@@ -6,6 +6,17 @@ struct CleanupView: View {
     @State private var confirmDelete = false
     @State private var confirmEmptyTrash = false
     @State private var showHistory = false
+    @State private var historyLimit = 30
+    @State private var unverified: TrashRecord?
+
+    /// A disk that is almost full must not look green.
+    private var diskAlert: Color? {
+        switch AttentionRules.diskLevel(capacity: system.disk.total, free: system.disk.free) {
+        case .critical: Color(hex: 0xE5534B)
+        case .low: Color(hex: 0xE8A33D)
+        case .normal: nil
+        }
+    }
 
     var body: some View {
         @Bindable var store = store
@@ -32,6 +43,13 @@ struct CleanupView: View {
                 AppCacheView()
                 if let message = store.message {
                     Banner(text: message) { store.message = nil }
+                    if store.needsFinderPermission {
+                        HStack(spacing: 8) {
+                            Button("Abrir Ajustes de Automação") { SystemSettings.open(.automation) }
+                                .buttonStyle(.borderedProminent)
+                            Button("Abrir a Lixeira no Finder") { NSWorkspace.shared.open(Scanner.trashURL) }
+                        }
+                    }
                 }
                 if let receipt = store.lastReceipt { receiptCard(receipt) }
                 if showHistory { historyCard }
@@ -74,21 +92,30 @@ struct CleanupView: View {
             Text("Não dá para desfazer. O HealthCheck vai medir a variação de espaço livre após a operação. Prefira “Mover para a Lixeira” se tiver dúvida.")
         }
         .confirmationDialog("Esvaziar a Lixeira?", isPresented: $confirmEmptyTrash) {
-            Button("Esvaziar \(Fmt.disk(store.trashSize))", role: .destructive) {
+            Button(store.trashSize.map { "Esvaziar \(Fmt.disk($0))" } ?? "Esvaziar a Lixeira", role: .destructive) {
                 Task {
                     await store.emptyTrash()
                     system.refreshDisk()
                 }
             }
         } message: {
-            Text("Tudo o que está na Lixeira — inclusive o que você jogou lá fora do HealthCheck — será apagado para sempre.")
+            Text("Tudo o que está na Lixeira — inclusive o que você jogou lá fora do HealthCheck — será apagado para sempre. Na primeira vez, o macOS pergunta se o HealthCheck pode controlar o Finder: clique em Permitir.")
+        }
+        .confirmationDialog("Restaurar \(unverified?.name ?? "")?", isPresented: Binding(
+            get: { unverified != nil }, set: { if !$0 { unverified = nil } })) {
+            Button("Restaurar mesmo assim") {
+                if let record = unverified { store.restore(record, trustingPath: true) }
+                unverified = nil
+            }
+        } message: {
+            Text("Esta limpeza é de uma versão antiga e o app não consegue conferir se o item na Lixeira é o mesmo.")
         }
     }
 
     private var diskCard: some View {
         Card {
             HStack(spacing: 20) {
-                RingGauge(value: system.disk.usedPercent, accent: .disk, lineWidth: 10)
+                RingGauge(value: system.disk.usedPercent, accent: .disk, lineWidth: 10, label: "usado", alert: diskAlert)
                     .frame(width: 84, height: 84)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(Fmt.disk(system.disk.free)) livres").font(.title2.bold())
@@ -101,11 +128,23 @@ struct CleanupView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
-                    Label("Lixeira: \(Fmt.disk(store.trashSize))", systemImage: "trash")
+                    Label(store.trashSize.map { "Lixeira: \(Fmt.disk($0))" } ?? "Lixeira", systemImage: "trash")
                         .font(.callout.weight(.semibold))
-                    Button("Esvaziar Lixeira…") { confirmEmptyTrash = true }
-                        .disabled(store.trashSize == 0 || store.isWorking)
-                    Text("Mover para a Lixeira não libera espaço por si só.").font(.caption2).foregroundStyle(.tertiary)
+                    Button {
+                        confirmEmptyTrash = true
+                    } label: {
+                        if store.isWorking { ProgressView().controlSize(.small) } else { Text("Esvaziar Lixeira…") }
+                    }
+                    .disabled(store.trashSize == 0 || store.isWorking || store.isScanning)
+                    if store.trashSize == nil {
+                        Text("O macOS não deixa ver o tamanho sem Acesso Total ao Disco. Esvaziar funciona mesmo assim.")
+                            .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 230).fixedSize(horizontal: false, vertical: true)
+                        Button("Permitir ver o tamanho") { SystemSettings.open(.fullDiskAccess) }
+                            .buttonStyle(.link).font(.caption2)
+                    } else {
+                        Text("Mover para a Lixeira não libera espaço por si só.").font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -208,7 +247,7 @@ struct CleanupView: View {
             if store.history.isEmpty {
                 Text("Nada movido para a Lixeira pelo HealthCheck ainda.").font(.callout).foregroundStyle(.secondary)
             }
-            ForEach(store.history.prefix(30)) { record in
+            ForEach(store.history.prefix(historyLimit)) { record in
                 HStack(spacing: 10) {
                     Image(systemName: "doc").foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 1) {
@@ -220,12 +259,17 @@ struct CleanupView: View {
                     Text(Fmt.disk(record.size)).font(.caption).monospacedDigit()
                     if record.restored {
                         Pill(text: "restaurado", color: .green)
-                    } else if record.canRestore {
-                        Button("Restaurar") { store.restore(record) }
                     } else {
-                        Pill(text: "Lixeira esvaziada", color: .secondary)
+                        switch record.restoreCheck {
+                        case .ready: Button("Restaurar") { store.restore(record) }
+                        case .unverified: Button("Restaurar…") { unverified = record }
+                        case .otherItem, .gone: Pill(text: "Não está mais na Lixeira", color: .secondary)
+                        }
                     }
                 }
+            }
+            if store.history.count > historyLimit {
+                Button("Mostrar mais (\(store.history.count - historyLimit))") { historyLimit += 100 }.buttonStyle(.link)
             }
             if !store.history.isEmpty {
                 Button("Limpar histórico") { store.clearHistory() }.buttonStyle(.link)

@@ -94,7 +94,7 @@ enum TriFacts {
             let hogs = checkup.hogs.isEmpty ? await SpaceHog.scan() : checkup.hogs
             facts["onde_esta_o_espaco"] = hogs.prefix(10).map { "\($0.name): \(Fmt.disk($0.size)) (\(Fmt.shortPath($0.path)))" }
             if checkup.snapshots > 0 { facts["snapshots_time_machine"] = "\(checkup.snapshots) (o macOS apaga sozinho)" }
-            facts["lixeira"] = Fmt.disk(cleanup.trashSize)
+            facts["lixeira"] = cleanup.trashSize.map { Fmt.disk($0) } ?? "tamanho não lido"
             if cleanup.lastScan != nil {
                 facts["limpeza_do_pulso_encontrou"] = cleanup.categories.map { "\($0.title): \(Fmt.disk($0.total))" }
             } else {

@@ -170,9 +170,9 @@ final class CheckupStore {
                     : "Com menos de 10% livre o macOS fica lento, não consegue atualizar e cria swap com dificuldade. Maiores ocupantes: \(biggest).",
                 actions: level == .good ? [] : [.openPane("spaceCheck"), .scanCleanup]))
         }
-        if c.cleanup.trashSize > 1_000_000_000 {
+        if (c.cleanup.trashSize ?? 0) > 1_000_000_000 {
             list.append(Finding(id: "trash", level: .tip, symbol: "trash",
-                                title: "A Lixeira guarda \(Fmt.disk(c.cleanup.trashSize))",
+                                title: "A Lixeira guarda \(Fmt.disk((c.cleanup.trashSize ?? 0)))",
                                 detail: "Arquivos na Lixeira ainda ocupam o disco.", actions: [.emptyTrash]))
         }
         if let docker = hogs.first(where: { $0.path.hasSuffix("com.docker.docker") }), docker.size > 20_000_000_000 {
