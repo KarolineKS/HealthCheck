@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Compilar e testar
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Instalar o componente Metal (código de GPU do Doc)
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: actions/cache@v6
+        with:
+          path: .build
+          key: swift-${{ runner.os }}-xcode27.3-${{ hashFiles('Package.resolved') }}
+      - name: Compilar
+        run: swift build --build-tests
+      - name: Testar
+        run: swift test --skip-build
+      - name: Conferir os scripts
+        run: for script in scripts/*.sh; do bash -n "$script"; done

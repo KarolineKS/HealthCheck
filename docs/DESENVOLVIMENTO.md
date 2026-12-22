@@ -4,7 +4,7 @@ Como compilar, testar e gerar versões do HealthCheck. Até a 0.12 o projeto se 
 
 ## Fluxo de trabalho
 
-Gitflow: `main` tem só versões lançadas (com tag `vX.Y.Z`), `dev` recebe o trabalho do dia a dia, e cada mudança nasce num branch `feature/…` (ou `fix/…`) a partir da `dev`. Versões saem de `release/X.Y.Z`, que entra na `main` e volta para a `dev`. Commits pequenos, um assunto cada.
+Gitflow: `main` tem só versões lançadas (com tag `vX.Y.Z`), `dev` recebe o trabalho do dia a dia, e cada mudança nasce num branch `feature/…` (ou `fix/…`) a partir da `dev`. Versões saem de `release/X.Y.Z`, que entra na `main` e volta para a `dev`. Commits pequenos, um assunto cada. A CI (`.github/workflows/ci.yml`) compila e roda os testes em cada PR e push na `dev` e na `main`.
 
 ## Rodar no Mac
 
