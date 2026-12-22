@@ -135,12 +135,12 @@ struct TemperatureView: View {
             return (system.thermal.label, "Este Mac não informa graus, só o nível térmico do macOS.", Color(hex: 0x2FBF8F))
         }
         if chip >= 95 {
-            return ("Trabalhando pesado", "O chip está em \(Int(chip)) °C. É normal sob carga; preocupa só se ficar assim com o Mac parado. \(fanText) \(top)", Color(hex: 0xE8A33D))
+            return ("Trabalhando pesado", "O chip está em \(Int(chip.rounded())) °C. É normal sob carga; preocupa só se ficar assim com o Mac parado. \(fanText) \(top)", Color(hex: 0xE8A33D))
         }
         if chip < 65 {
-            return (fansIdle ? "Frio e silencioso" : "Frio", "O chip está em \(Int(chip)) °C. \(fanText) Nada esquentando o Mac agora.", Color(hex: 0x2FBF8F))
+            return (fansIdle ? "Frio e silencioso" : "Frio", "O chip está em \(Int(chip.rounded())) °C. \(fanText) Nada esquentando o Mac agora.", Color(hex: 0x2FBF8F))
         }
-        return ("Temperatura normal", "O chip está em \(Int(chip)) °C. \(fanText) \(top)", Color(hex: 0x2FBF8F))
+        return ("Temperatura normal", "O chip está em \(Int(chip.rounded())) °C. \(fanText) \(top)", Color(hex: 0x2FBF8F))
     }
 
     var body: some View {
@@ -159,7 +159,7 @@ struct TemperatureView: View {
                         Circle().trim(from: 0, to: min(1, max(0.02, ((system.cpuTemperature?.hottest ?? 30) - 20) / 90)))
                             .stroke(v.color, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90))
                         VStack(spacing: 0) {
-                            Text(system.cpuTemperature?.hottest.map { "\(Int($0))°" } ?? "—")
+                            Text(system.cpuTemperature?.hottest.map { "\(Int($0.rounded()))°" } ?? "—")
                                 .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
                             Text("mais quente").font(.caption2).foregroundStyle(.secondary)
                         }
@@ -188,9 +188,7 @@ struct TemperatureView: View {
                 Card(title: "Ventoinhas", symbol: "fan", accent: .gpu) {
                     ForEach(Array(fans.enumerated()), id: \.offset) { index, fan in
                         HStack(spacing: 12) {
-                            Image(systemName: "fan").foregroundStyle(.secondary)
-                                .rotationEffect(.degrees(fan.rpm > 1 ? 360 : 0))
-                                .animation(fan.rpm > 1 ? .linear(duration: max(0.25, 2 - fan.fraction * 1.8)).repeatForever(autoreverses: false) : .default, value: fan.rpm)
+                            SpinningFan(secondsPerTurn: fan.rpm > 1 ? max(0.25, 2 - fan.fraction * 1.8) : nil).frame(width: 18, height: 18)
                             Text(fans.count > 1 ? "Ventoinha \(index + 1)" : "Ventoinha").frame(width: 90, alignment: .leading)
                             bar(fan.effort, color: fan.effort > 0.6 ? Color(hex: 0xE8A33D) : Color(hex: 0x38BDF8))
                             Text(fan.rpm < 1 ? "parada" : fan.isIdle ? "mínimo · \(Int(fan.rpm)) rpm" : "\(Int(fan.rpm)) rpm").font(.callout.weight(.semibold)).monospacedDigit()
