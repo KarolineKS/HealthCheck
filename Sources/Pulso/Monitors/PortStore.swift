@@ -173,7 +173,9 @@ final class PortStore {
     private func apply(listenOutput: String, connectionOutput: String) {
         var merged: [String: PortEntry] = [:]
         for record in Self.parse(listenOutput) {
-            guard let (address, port) = Self.boundEndpoint(record.name), ["TCP", "UDP"].contains(record.proto) else { continue }
+            guard let (address, port) = Self.boundEndpoint(record.name), ["TCP", "UDP"].contains(record.proto),
+                  // UDP has no "listening" state; these high numbers are apps talking out (browsers, calls), not servers.
+                  record.proto != "UDP" || port < 49_152 else { continue }
             let key = "\(record.pid)-\(record.proto)-\(port)"
             if merged[key] != nil {
                 if !merged[key]!.addresses.contains(address) { merged[key]!.addresses.append(address) }
