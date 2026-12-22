@@ -60,20 +60,25 @@ enum MCPServer {
         lazy var ports = PortStore()
         lazy var docker = DockerStore()
         lazy var cleanup = CleanupStore()
-        let started = Date()
 
-        /// CPU usage is a difference between two samples, so wait for the monitor to have a couple of them.
-        func warm() async {
-            _ = system; _ = processes
-            let waited = Date().timeIntervalSince(started)
-            if waited < 2.5 { try? await Task.sleep(for: .seconds(2.5 - waited)) }
+        /// CPU usage is a difference between two samples, so wait for real ones instead of answering with zeros.
+        func warm(docker wantsDocker: Bool = false) async {
+            _ = system; _ = processes; _ = ports
+            if wantsDocker { await docker.refresh() }
+            let limit = Date().addingTimeInterval(8)
+            while Date() < limit, system.cpuHistory.isEmpty || !processes.processes.contains(where: \.hasIntervalCPU) {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
         }
     }
 
     @MainActor static func handle(_ data: Data, state: State) async -> Data? {
-        guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let method = message["method"] as? String else {
+        guard let parsed = try? JSONSerialization.jsonObject(with: data) else {
             return encode(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "JSON inválido"]])
+        }
+        guard let message = parsed as? [String: Any], let method = message["method"] as? String else {
+            let id = (parsed as? [String: Any])?["id"] ?? NSNull()
+            return encode(["jsonrpc": "2.0", "id": id, "error": ["code": -32600, "message": "Pedido inválido"]])
         }
         guard let id = message["id"] else { return nil } // notification: no reply
         let params = message["params"] as? [String: Any] ?? [:]
@@ -129,7 +134,7 @@ enum MCPServer {
             return (found.map { "\($0.name): \($0.meaning) Na prática: \($0.inPractice)" }.joined(separator: "\n\n"), false)
         case "ask_about_mac":
             guard let question = arguments["question"] as? String, !question.isEmpty else { return ("Falta a pergunta.", true) }
-            await state.warm()
+            await state.warm(docker: ["docker", "container", "espaço", "espaco", "disco"].contains { question.lowercased().contains($0) })
             return (await facts(question, state), false)
         case "vitals":
             await state.warm()
@@ -140,7 +145,7 @@ enum MCPServer {
             return (["Mais memória:", totals.memory.joined(separator: "\n"), "", "Mais CPU:", totals.cpu.joined(separator: "\n")]
                 .joined(separator: "\n"), false)
         case "health_check":
-            await state.warm()
+            await state.warm(docker: true)
             let store = CheckupStore.shared
             await store.run(.init(system: state.system, processes: state.processes, docker: state.docker, cleanup: state.cleanup))
             let label: [Finding.Level: String] = [.critical: "URGENTE", .warning: "ATENÇÃO", .tip: "DICA", .good: "OK"]

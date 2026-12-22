@@ -265,9 +265,12 @@ struct SettingsView: View {
                 }
                 .disabled(!showMenuBarExtra)
             }
+            SwiftUI.Section("Doc, o assistente") {
+                DocInstallCard(compact: true)
+            }
             SwiftUI.Section("Doc de olho no Mac") {
                 Toggle("Me avisar quando algo sair do normal", isOn: $triAlerts)
-                Text("Disco quase cheio, memória no limite por 3 min, app pesado por 5 min, Mac quente, bateria baixa, Docker travado. Cada aviso se repete no máximo a cada algumas horas.")
+                Text("Pouco espaço no disco, memória apertada por 3 min, app pesado por 5 min, Mac quente, bateria baixa, Docker travado. Cada aviso se repete no máximo a cada algumas horas.")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Mandar um aviso de teste") { TriWatcher.shared.sendTest() }
                     .disabled(!triAlerts)
@@ -294,11 +297,14 @@ struct SettingsView: View {
             }
             SwiftUI.Section("Permissões") {
                 LabeledContent("Acesso total ao disco") {
-                    Button("Abrir Ajustes") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
-                    }
+                    Button("Abrir Ajustes") { SystemSettings.open(.fullDiskAccess) }
                 }
                 Text("Opcional. Permite medir pastas protegidas (como a Lixeira e dados de outros apps) na Limpeza.")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Automação (Finder)") {
+                    Button("Abrir Ajustes") { SystemSettings.open(.automation) }
+                }
+                Text("Só para esvaziar a Lixeira e mexer nos apps que abrem com o Mac. O macOS pergunta na primeira vez.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             SwiftUI.Section {

@@ -35,7 +35,7 @@ struct WelcomeView: View {
         ("heart.text.square", "Veja como o Mac está",
          "O Diagnóstico dá uma nota de 0 a 100 e mostra, em português claro, o que resolver primeiro."),
         ("triangle", "Pergunte ao Doc",
-         "O Doc é o assistente do app. Pergunte do teu jeito, como “por que o Mac está lento?”. Ele roda no teu Mac: nada vai para a internet."),
+         "O Doc é o assistente do app. Pergunte do teu jeito, como “por que o Mac está lento?”. Você baixa uma vez, dentro do app, e ele responde no teu Mac: nada do que ele lê vai para a internet."),
         ("lock.shield", "Nada some sem tu confirmar",
          "Antes de apagar, fechar ou desligar qualquer coisa, o HealthCheck pergunta. O que é apagado vai para a Lixeira e dá para desfazer."),
         ("character.book.closed", "Não entendeu uma palavra?",

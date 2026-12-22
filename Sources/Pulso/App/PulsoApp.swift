@@ -40,7 +40,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
             SystemMonitor.current?.saveHistory()
-            TriBrain.shared.shutdown()
             TriBrain.requestGPU(false)
         }
     }
@@ -64,6 +63,7 @@ struct PulsoApp: App {
         UserDefaults.standard.register(defaults: ["showDeveloperTools": developer])
         if CommandLine.arguments.contains("--diagnostico") { DiagnosticsCLI.run() }
         if CommandLine.arguments.contains("--testar-aviso") { NotificationProbe.run() }
+        if let questions = DocCLI.requested { DocCLI.run(questions) }
         if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
     }
 

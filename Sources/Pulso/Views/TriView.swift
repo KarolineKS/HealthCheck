@@ -14,6 +14,9 @@ struct TriView: View {
         var stopped = false
         var started = Date()
         var seconds: Double?
+        /// What the app itself concluded from the readings, shown above the model's text.
+        var verdict: String?
+        var removed = 0
     }
     private struct Entry: Identifiable {
         let id = UUID()
@@ -58,6 +61,7 @@ struct TriView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         if entries.isEmpty && pending == nil {
                             hero
+                            if !brain.isInstalled { Card { DocInstallCard() } }
                             checkupStrip
                             startersGrid
                         } else {
@@ -144,7 +148,10 @@ struct TriView: View {
             switch brain.state {
             case .loading: ProgressView().controlSize(.mini); Text("Acordando o modelo…")
             case .ready: Circle().fill(.green).frame(width: 7, height: 7); Text("IA local pronta · nada sai do teu Mac")
-            case .unavailable: Image(systemName: "exclamationmark.triangle"); Text("Modelo indisponível · respostas básicas")
+            case .notInstalled: Image(systemName: "arrow.down.circle"); Text("Ainda não instalado · por enquanto, respostas básicas")
+            case .unavailable(let reason): Image(systemName: "exclamationmark.triangle"); Text("Respostas básicas. \(reason)")
+            case .idle where brain.isShortOfMemory:
+                Image(systemName: "memorychip"); Text("Memória no limite: respostas básicas até liberar. Fecha algum app pesado e pergunta de novo.")
             case .idle: Image(systemName: "lock.shield"); Text("Roda só neste Mac")
             }
         }
@@ -275,7 +282,7 @@ struct TriView: View {
                 Text(reply.source).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if let seconds = reply.seconds {
-                    Text(String(format: "%.1f s", seconds)).font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    Text("\(Fmt.number(seconds, decimals: 1)) s").font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
                 }
                 if !reply.streaming && !reply.text.isEmpty {
                     Button {
@@ -284,6 +291,13 @@ struct TriView: View {
                     } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless).help("Copiar resposta")
                 }
+            }
+            if let verdict = reply.verdict {
+                Label { Text(verdict).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "checkmark.shield") }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                    .help("Conclusão calculada pelo HealthCheck a partir das leituras, sem a IA.")
             }
             if reply.text.isEmpty && reply.streaming {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Lendo o teu Mac…").foregroundStyle(.secondary) }
@@ -295,6 +309,11 @@ struct TriView: View {
             }
             if reply.stopped {
                 Label("Resposta interrompida", systemImage: "stop.circle").font(.caption).foregroundStyle(.secondary)
+            }
+            if reply.removed > 0 {
+                Label(reply.removed == 1 ? "Tirei 1 frase que não conferia com as leituras ou não era segura."
+                      : "Tirei \(reply.removed) frases que não conferiam com as leituras ou não eram seguras.", systemImage: "checkmark.shield")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if !reply.streaming && (reply.pane != nil || !reply.actions.isEmpty) {
                 FlowRow(spacing: 6) {
@@ -357,11 +376,8 @@ struct TriView: View {
         let question = String(value.trimmingCharacters(in: .whitespacesAndNewlines).prefix(512))
         guard !question.isEmpty else { return }
         input = ""
-        if brain.isInstalled, case .unavailable = brain.state {} else if brain.isInstalled {
-            askModel(question)
-            return
-        }
-        answerWithRules(question)
+        if case .unavailable = brain.state { return answerWithRules(question) }
+        brain.isInstalled ? askModel(question) : answerWithRules(question)
     }
 
     private func stop() {
@@ -379,19 +395,30 @@ struct TriView: View {
         Task {
             let facts = await TriFacts.collect(question: question, system: system, processes: processes,
                                                ports: ports, docker: docker, cleanup: cleanup)
-            if let index = entries.firstIndex(where: { $0.id == id }) { entries[index].reply.facts = TriFacts.lines(facts) }
+            if let index = entries.firstIndex(where: { $0.id == id }) { 
+                entries[index].reply.facts = TriFacts.lines(facts)
+                if !DocPrompt.isGreeting(question), !DocPrompt.isDefinition(question) { entries[index].reply.verdict = DocTopic.verdict(facts, question: question) }
+            }
             let requestID = await brain.ask(question, facts: facts, history: history) { event in
                 guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
                 switch event {
                 case .delta(let text):
                     entries[index].reply.text += text
-                case .done(let pane, let actions, let suggestions):
+                case .done(let answer) where answer.isEmpty:
+                    entries.remove(at: index)
+                    answerWithRules(question)
+                case .done(let answer):
                     var reply = entries[index].reply
                     reply.text = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    reply.pane = pane.flatMap(Pane.init(rawValue:))
+                    reply.pane = answer.pane.flatMap(Pane.init(rawValue:))
                     var seen = Set<TriAction>()
-                    reply.actions = actions.compactMap(TriAction.parse).filter { seen.insert($0).inserted }
-                    reply.suggestions = suggestions
+                    reply.actions = answer.actions.compactMap(TriAction.parse).filter { action in
+                        // The model can name something that isn't an open app: no button for that.
+                        if case .quitApp(let name) = action, AppMatch.running(named: name).isEmpty { return false }
+                        return seen.insert(action).inserted
+                    }
+                    reply.suggestions = answer.suggestions
+                    reply.removed = answer.removed
                     reply.streaming = false
                     reply.seconds = Date().timeIntervalSince(reply.started)
                     entries[index].reply = reply
@@ -412,14 +439,7 @@ struct TriView: View {
         if topic != .unsupported && topic != .general { lastConcreteTopic = topic }
         switch topic {
         case .general:
-            pending = question
-            Task {
-                let text = await TriLocalModel.answer(question: question)
-                pending = nil
-                add(question, Reply(
-                    text: text ?? "O modelo de orientação não respondeu neste Mac. Ainda posso consultar bateria, temperatura, memória, disco, portas, janelas e prints recentes pelas leituras do HealthCheck.",
-                    source: text == nil ? "Não disponível" : "Guia do macOS · escolhido por MLX local"))
-            }
+            add(question, Reply(text: DocGuide.answer(question), source: "Guia do macOS"))
         case .prints:
             pending = question
             Task {

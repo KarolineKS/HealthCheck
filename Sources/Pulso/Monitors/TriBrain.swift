@@ -1,139 +1,166 @@
 import Foundation
 import Observation
 
-/// Keeps the local language model loaded in one Python process and streams answers from it.
+/// The Doc's model as the screens see it: is it here, is it awake, and one answer at a time.
 /// The model only produces text: it gets a snapshot of readings and has no way to run anything.
 @Observable @MainActor
 final class TriBrain {
     static let shared = TriBrain()
 
-    enum State: Equatable { case idle, loading, ready, unavailable(String) }
+    enum State: Equatable { case notInstalled, idle, loading, ready, unavailable(String) }
 
-    private(set) var state: State = .idle
-    private(set) var modelName = ""
-
-    @ObservationIgnored private var process: Process?
-    @ObservationIgnored private var input: FileHandle?
-    @ObservationIgnored private var handlers: [String: (Event) -> Void] = [:]
-    @ObservationIgnored private var waitingForReady: [CheckedContinuation<Bool, Never>] = []
-
-    enum Event { case delta(String), done(pane: String?, actions: [String], suggestions: [String]) }
-
-    static var base: URL { DocRuntime.base() }
-
-    var isInstalled: Bool {
-        FileManager.default.isExecutableFile(atPath: Self.base.appendingPathComponent("venv/bin/python").path) && script != nil
+    struct Answer {
+        var pane: String?
+        var actions: [String] = []
+        var suggestions: [String] = []
+        /// Sentences left out because a number in them wasn't in the readings.
+        var removed = 0
+        /// Nothing the model wrote could be shown: the basic answer goes in its place.
+        var isEmpty = false
     }
 
-    private var script: URL? { DocRuntime.script("tri_server") }
+    enum Event { case delta(String), done(Answer) }
 
-    /// Starts loading the model in the background so the first answer is quick.
-    func warmUp() {
-        guard state == .idle, isInstalled, let script else {
-            if !isInstalled { state = .unavailable("O modelo local do Doc não está instalado.") }
-            return
-        }
-        let job = Process()
-        job.executableURL = Self.base.appendingPathComponent("venv/bin/python")
-        job.arguments = ["-I", script.path, "--cache", Self.base.appendingPathComponent("hf").path]
-        // No credentials or user environment reach the model process.
-        job.environment = ["HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
-                           "PYTHONNOUSERSITE": "1", "HOME": "/var/empty", "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"]
-        let stdin = Pipe(), stdout = Pipe()
-        job.standardInput = stdin
-        job.standardOutput = stdout
-        job.standardError = FileHandle.nullDevice
+    private(set) var state: State = .notInstalled
+    private(set) var installed: DocModel?
+    /// The last question got a basic answer because the Mac had no memory left for the model.
+    private(set) var isShortOfMemory = false
 
-        let buffer = Lines()
-        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            guard !data.isEmpty else { return }
-            for line in buffer.append(data) {
-                guard let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
-                Task { @MainActor in self?.receive(json) }
+    @ObservationIgnored private let engine = DocEngine()
+    @ObservationIgnored private var folder: URL?
+    @ObservationIgnored private var loading: Task<Bool, Never>?
+    @ObservationIgnored private var answers: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var rest: Task<Void, Never>?
+
+    /// The model takes 1 to 3 GB of memory, so it goes away after a while without questions.
+    static let idleTime: Duration = .seconds(600)
+
+    @ObservationIgnored private var pressure: (any DispatchSourceMemoryPressure)?
+
+    init() {
+        look()
+        // When the Mac runs out of memory, the person's apps come first: give the model's 1 to 3 GB back right away.
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: .critical, queue: .main)
+        source.setEventHandler { [weak self] in
+            Task { @MainActor in
+                guard let self, self.state == .ready, self.answers.isEmpty else { return }
+                await self.unload()
             }
         }
-        job.terminationHandler = { [weak self] _ in
-            stdout.fileHandleForReading.readabilityHandler = nil
-            Task { @MainActor in self?.terminated() }
+        source.resume()
+        pressure = source
+    }
+
+    var isInstalled: Bool { installed != nil }
+
+    private func look() {
+        let found = DocLibrary.installed()
+        installed = found?.model
+        folder = found?.folder
+        state = found == nil ? .notInstalled : .idle
+    }
+
+    /// Called after installing, removing or choosing another model.
+    func modelChanged() {
+        Task {
+            await unload()
+            look()
         }
-        do {
-            try job.run()
-            process = job
-            input = stdin.fileHandleForWriting
-            state = .loading
-        } catch {
-            state = .unavailable("Não deu para iniciar o modelo: \(error.localizedDescription)")
+    }
+
+    /// Loads the model ahead of the first question, unless the Mac is already short of memory.
+    func warmUp() {
+        guard state == .idle, MemoryReader.read().pressure == .normal else { return }
+        Task { _ = await load() }
+    }
+
+    private func load() async -> Bool {
+        if state == .ready { return true }
+        if let loading { return await loading.value }
+        guard let folder, state == .idle else { return false }
+        isShortOfMemory = MemoryReader.read().pressure == .critical
+        guard !isShortOfMemory else { return false }
+        state = .loading
+        let engine = engine
+        let task = Task { () -> Bool in
+            do {
+                try await engine.load(folder: folder, system: DocPrompt.system)
+                state = .ready
+                scheduleRest()
+                return true
+            } catch {
+                state = .unavailable(error.localizedDescription)
+                return false
+            }
+        }
+        loading = task
+        let ok = await task.value
+        loading = nil
+        return ok
+    }
+
+    func unload() async {
+        rest?.cancel()
+        _ = await loading?.value
+        for task in answers.values { task.cancel() }
+        for task in answers.values { await task.value }
+        await engine.unload()
+        if state == .ready { state = .idle }
+    }
+
+    private func scheduleRest() {
+        rest?.cancel()
+        rest = Task {
+            try? await Task.sleep(for: Self.idleTime)
+            guard !Task.isCancelled, answers.isEmpty else { return }
+            await engine.unload()
+            if state == .ready { state = .idle }
         }
     }
 
     /// Stops the answer being written; what was already written stays.
-    func cancel(_ id: String) {
-        guard let input, var data = try? JSONSerialization.data(withJSONObject: ["cancel": id]) else { return }
-        data.append(0x0A)
-        try? input.write(contentsOf: data)
-    }
+    func cancel(_ id: String) { answers[id]?.cancel() }
 
     /// Streams the answer through `onEvent`. Returns the request id, or nil when the model is not available.
     func ask(_ question: String, facts: [String: Any], history: [(String, String)],
              onEvent: @escaping (Event) -> Void) async -> String? {
-        if state == .idle { warmUp() }
-        if state == .loading {
-            let ready = await withCheckedContinuation { waitingForReady.append($0) }
-            guard ready else { return nil }
-        }
-        guard state == .ready, let input else { return nil }
+        guard await load() else { return nil }
+        rest?.cancel()
         Self.requestGPU(true)
 
         let id = UUID().uuidString
-        let payload: [String: Any] = [
-            "id": id, "question": question, "facts": facts,
-            "history": history.suffix(4).map { ["q": $0.0, "a": $0.1] },
-        ]
-        guard JSONSerialization.isValidJSONObject(payload),
-              var data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
-        data.append(0x0A)
-        handlers[id] = onEvent
-        do { try input.write(contentsOf: data) } catch { handlers[id] = nil; return nil }
+        let messages = DocPrompt.messages(question: question, facts: facts, history: history)
+        let check = DocNumberCheck(sources: messages.dropFirst().map { $0["content"] ?? "" } + [DocPrompt.knowledge])
+        let engine = engine
+        answers[id] = Task {
+            let (stream, feed) = AsyncThrowingStream<String, Error>.makeStream()
+            let writer = Task {
+                do {
+                    try await engine.generate(messages: messages) { feed.yield($0) }
+                    feed.finish()
+                } catch { feed.finish(throwing: error) }
+            }
+            var reader = DocReplyReader(check: check)
+            var wrote = false, problem = false
+            func show(_ text: String) {
+                guard !text.isEmpty else { return }
+                wrote = true
+                onEvent(.delta(text))
+            }
+            await withTaskCancellationHandler {
+                do { for try await text in stream { show(reader.add(text)) } } catch { problem = true }
+                await writer.value
+            } onCancel: { writer.cancel() }
+            show(reader.finish())
+            let stopped = Task.isCancelled
+            if !wrote, !stopped, problem { onEvent(.delta("Tive um problema para responder agora. Tenta de novo.")) }
+            onEvent(.done(Answer(pane: DocTopic.pane(for: question)?.rawValue ?? reader.pane, actions: reader.actions.filter { DocTopic.allows(action: $0, question: question) },
+                                 suggestions: reader.suggestions, removed: reader.removed, isEmpty: !wrote && !stopped && !problem)))
+            answers[id] = nil
+            if answers.isEmpty { Self.requestGPU(false); scheduleRest() }
+        }
         return id
     }
-
-    private func receive(_ json: [String: Any]) {
-        if let status = json["status"] as? String {
-            if status == "pronto" {
-                state = .ready
-                modelName = json["model"] as? String ?? ""
-                waitingForReady.forEach { $0.resume(returning: true) }
-            } else {
-                state = .unavailable(json["message"] as? String ?? "O modelo não carregou.")
-                waitingForReady.forEach { $0.resume(returning: false) }
-            }
-            waitingForReady.removeAll()
-            return
-        }
-        guard let id = json["id"] as? String, let handler = handlers[id] else { return }
-        if let delta = json["delta"] as? String { handler(.delta(delta)) }
-        if json["done"] as? Bool == true {
-            handler(.done(pane: json["pane"] as? String, actions: json["actions"] as? [String] ?? [],
-                          suggestions: json["suggestions"] as? [String] ?? []))
-            handlers[id] = nil
-            if handlers.isEmpty { Self.requestGPU(false) }
-        }
-    }
-
-    private func terminated() {
-        Self.requestGPU(false)
-        for handler in handlers.values { handler(.done(pane: nil, actions: [], suggestions: [])) }
-        handlers.removeAll()
-        waitingForReady.forEach { $0.resume(returning: false) }
-        waitingForReady.removeAll()
-        process = nil
-        input = nil
-        if case .unavailable = state { return }
-        state = .idle // next question starts it again
-    }
-
-    func shutdown() { process?.terminate() }
 
     /// Asks Busca de Prints to pause its indexing while Doc is answering, so the answer comes fast.
     static func requestGPU(_ needed: Bool) {
@@ -145,21 +172,6 @@ final class TriBrain {
             FileManager.default.createFile(atPath: flag.path, contents: Data("Doc".utf8))
         } else {
             try? FileManager.default.removeItem(at: flag)
-        }
-    }
-
-    private final class Lines: @unchecked Sendable {
-        private var pending = Data()
-        private let lock = NSLock()
-        func append(_ data: Data) -> [String] {
-            lock.lock(); defer { lock.unlock() }
-            pending.append(data)
-            var lines: [String] = []
-            while let newline = pending.firstIndex(of: 0x0A) {
-                lines.append(String(decoding: pending[pending.startIndex..<newline], as: UTF8.self))
-                pending.removeSubrange(pending.startIndex...newline)
-            }
-            return lines
         }
     }
 }

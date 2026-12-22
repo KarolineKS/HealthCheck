@@ -41,6 +41,8 @@ final class TriAnswersTests: XCTestCase {
             ("qual app tá gastando mais memória agora", .memory),
             ("meu Mac ta travando", .performance),
             ("foi pra onde a captura que fiz", .prints),
+            ("como está a bateria?", .battery),
+            ("meu disco está cheio, o que posso limpar?", .storageAdvice),
             ("limpa meu disco", .unsupported),
             ("rode um comando", .unsupported)
         ]
