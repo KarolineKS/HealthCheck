@@ -30,5 +30,17 @@
   <string>O HealthCheck usa o Finder para esvaziar a Lixeira e o macOS para mexer nos itens de início, somente quando tu pede.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <true/>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUFeedURL</key>
+  <string>https://github.com/KarolineKS/HealthCheck/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>3VkRW2baQsvEDtycisrfXc5VhezCXLVoJ8jkiQf9qCA=</string>
+  <key>SURequireSignedFeed</key>
+  <true/>
+  <key>SUVerifyUpdateBeforeExtraction</key>
+  <true/>
 </dict>
 </plist>

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        AppUpdater.shared.start()
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
             MainActor.assumeIsolated { AppDelegate.mainWindowClosed() }
@@ -91,6 +92,12 @@ struct HealthCheckApp: App {
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                if AppUpdater.shared.isAvailable {
+                    Button("Procurar atualizações…") { AppUpdater.shared.check() }
+                        .disabled(!AppUpdater.shared.canCheck)
+                }
+            }
             CommandGroup(replacing: .help) {
                 Button("Glossário") { navigation.requestedPane = .glossary }
                 Button("Perguntar ao Doc") { navigation.requestedPane = .tri }

@@ -74,6 +74,16 @@ struct MenuBarPanel: View {
 
             findingCard
 
+            if let version = AppUpdater.shared.readyVersion {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
+                    Text("Versão \(version) pronta").font(.callout.weight(.medium))
+                    Spacer()
+                    Button("Reiniciar e atualizar") { AppUpdater.shared.restartToUpdate() }.controlSize(.small)
+                }
+                .padding(.horizontal, 9)
+            }
+
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
                     metric("CPU", value: system.cpuHistory.count > 1 ? Fmt.percent(system.cpu.total) : "—",
@@ -240,6 +250,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var system = system
+        @Bindable var updater = AppUpdater.shared
         Form {
             SwiftUI.Section("Geral") {
                 Toggle("Abrir ao iniciar o Mac", isOn: $launchAtLogin)
@@ -307,8 +318,20 @@ struct SettingsView: View {
                 Text("Só para esvaziar a Lixeira e mexer nos apps que abrem com o Mac. O macOS pergunta na primeira vez.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SwiftUI.Section {
+            SwiftUI.Section("Versão e atualizações") {
                 LabeledContent("Versão", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
+                if updater.isAvailable {
+                    Toggle("Atualizar sozinho", isOn: $updater.isAutomatic)
+                    Text("Uma vez por dia o HealthCheck vê no GitHub se saiu versão nova, baixa e instala quando tu sair do app. Nenhuma leitura do teu Mac vai junto.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let version = updater.readyVersion {
+                        LabeledContent("Versão \(version) pronta") {
+                            Button("Reiniciar e atualizar") { updater.restartToUpdate() }
+                        }
+                    }
+                    Button("Procurar agora") { updater.check() }.disabled(!updater.canCheck)
+                }
+                Link("Ver o que mudou em cada versão", destination: AppUpdater.releasesPage)
             }
         }
         .formStyle(.grouped)
