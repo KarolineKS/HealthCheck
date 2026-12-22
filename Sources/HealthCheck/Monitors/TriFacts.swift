@@ -96,6 +96,7 @@ enum TriFacts {
 
         if topics.contains(.disk) || mentions(["espaco", "esaco", "espco", "espaso", "disco", "armazen", "liberar", "otimiz", "limp", "cheio", "pesad", "ocupa", "gb", "lixeira"]) {
             let hogs = checkup.hogs.isEmpty ? await SpaceHog.scan() : checkup.hogs
+            if let change = SpaceHistory.shared.change(.day) { facts["o_que_mudou_no_disco"] = change.lines }
             facts["onde_esta_o_espaco"] = hogs.prefix(10).map { "\($0.name): \(Fmt.disk($0.size)) (\(Fmt.shortPath($0.path)))" }
             if checkup.snapshots > 0 { facts["snapshots_time_machine"] = "\(checkup.snapshots) (o macOS apaga sozinho)" }
             if cleanup.trashSize == nil { await cleanup.refreshTrashSize() }
@@ -164,6 +165,10 @@ enum TriFacts {
             case .low: out.append("DISCO: ATENÇÃO, pouco espaço (\(Fmt.disk(disk.free)) livres).")
             case .normal: out.append("DISCO: OK (\(Fmt.disk(disk.free)) livres).")
             }
+        }
+        if let change = SpaceHistory.shared.change(.day), abs(change.freeDelta) >= 1_000_000_000 {
+            let top = change.items.first { ($0.delta > 0) == (change.freeDelta < 0) }
+            out.append("MUDANÇA: \(change.headline) desde \(SpaceChange.moment(change.since))." + (top.map { " Quem mais \($0.delta > 0 ? "cresceu" : "diminuiu"): \($0.name) (\(SpaceChange.signed($0.delta)))." } ?? ""))
         }
         let cpuHogs = processes.processes.filter { $0.sustainedCPU && $0.cpu > 50 }.sorted { $0.cpu > $1.cpu }
         if let hog = cpuHogs.first {

@@ -43,6 +43,7 @@ struct SpaceCheckView: View {
                 .foregroundStyle(.secondary)
         } content: {
             leadCard
+            WhatChangedCard(selection: $selection)
             taskGoalCard
             BootDiskMapView(usage: bootUsage, loaded: bootLoaded)
             HiddenSpaceCard(selection: $selection)

@@ -280,49 +280,74 @@ struct SpaceHog: Sendable, Identifiable, Hashable {
         ]
     }()
 
-    /// Measures every known spot, a few at a time (each `du` holds threads while it waits).
-    static func scan(minimum: Int64 = 400_000_000) async -> [SpaceHog] {
-        let present = specs.filter { FileManager.default.fileExists(atPath: $0.path) }
-        var hogs: [SpaceHog] = []
-        for start in stride(from: 0, to: present.count, by: 5) {
-            let batch = present[start..<min(start + 5, present.count)]
-            let found = await withTaskGroup(of: SpaceHog?.self) { group in
-                for spec in batch {
-                    group.addTask {
-                        guard let size = await du(spec.path), size >= minimum else { return nil }
-                        return SpaceHog(name: spec.name, path: spec.path, size: size, what: spec.what, advice: spec.advice,
-                                        safety: spec.safety, pane: spec.pane)
-                    }
-                }
-                var all: [SpaceHog] = []
-                for await hog in group { if let hog { all.append(hog) } }
-                return all
-            }
-            hogs += found
-        }
-        hogs += await largestAppSupport(minimum: max(minimum, 1_000_000_000))
-        return hogs.sorted { $0.size > $1.size }
+    /// Everything measured in one pass, with the places that exist but didn't answer.
+    struct Measurement: Sendable {
+        var sizes: [String: Int64] = [:]
+        var unread: [String] = []
     }
 
-    /// The heaviest folders inside Application Support (apps keep models, caches and databases there), in one `du` pass.
-    private static func largestAppSupport(minimum: Int64) async -> [SpaceHog] {
-        let base = NSHomeDirectory() + "/Library/Application Support"
-        let out = await Shell.run("/usr/bin/du", ["-k", "-d", "1", base], timeout: 40).stdout
-        return out.split(separator: "\n").compactMap { line -> SpaceHog? in
-            let cols = line.split(separator: "\t", maxSplits: 1)
-            guard cols.count == 2, let kb = Int64(cols[0]) else { return nil }
-            let path = String(cols[1])
-            let name = (path as NSString).lastPathComponent
-            guard path != base, name != "MobileSync", kb * 1024 >= minimum else { return nil }
-            return SpaceHog(name: "Dados do app \(name)", path: path, size: kb * 1024,
+    /// Below this, a folder is not worth a line on screen.
+    static let minimum: Int64 = 400_000_000
+    private static let appSupport = NSHomeDirectory() + "/Library/Application Support"
+
+    static func scan() async -> [SpaceHog] { hogs(in: await measure()) }
+
+    static func hogs(in measurement: Measurement) -> [SpaceHog] {
+        let bySpec = Dictionary(uniqueKeysWithValues: specs.map { ($0.path, $0) })
+        return measurement.sizes.compactMap { path, size -> SpaceHog? in
+            if let spec = bySpec[path] {
+                guard size >= minimum else { return nil }
+                return SpaceHog(name: spec.name, path: path, size: size, what: spec.what, advice: spec.advice, safety: spec.safety, pane: spec.pane)
+            }
+            guard size >= 1_000_000_000 else { return nil }
+            return SpaceHog(name: name(for: path), path: path, size: size,
                             what: "Bancos de dados, modelos e caches que o app guarda.",
                             advice: "Veja nos ajustes do app se dá para limpar; não apague a pasta inteira com o app instalado.",
                             safety: .caution, pane: nil)
+        }.sorted { $0.size > $1.size }
+    }
+
+    static func name(for path: String) -> String {
+        specs.first { $0.path == path }?.name ?? "Dados do app \((path as NSString).lastPathComponent)"
+    }
+
+    /// Measures every known spot, a few at a time (each `du` holds threads while it waits).
+    static func measure() async -> Measurement {
+        let present = specs.map(\.path).filter { FileManager.default.fileExists(atPath: $0) }
+        var result = Measurement()
+        for start in stride(from: 0, to: present.count, by: 5) {
+            await withTaskGroup(of: (String, Int64?).self) { group in
+                for path in present[start..<min(start + 5, present.count)] { group.addTask { (path, await du(path)) } }
+                for await (path, size) in group { if let size { result.sizes[path] = size } else { result.unread.append(path) } }
+            }
         }
+        if let apps = await appSupportSizes() {
+            result.sizes.merge(apps) { own, _ in own }
+        } else {
+            result.unread.append(appSupport)
+        }
+        return result
+    }
+
+    /// Folders inside Application Support (apps keep models, caches and databases there), in one `du` pass.
+    /// nil when it didn't finish: half a measurement would look like space that vanished.
+    private static func appSupportSizes(minimum: Int64 = 50_000_000) async -> [String: Int64]? {
+        let result = await Shell.run("/usr/bin/du", ["-k", "-d", "1", appSupport], timeout: 40)
+        guard !result.timedOut, !result.stdout.isEmpty else { return nil }
+        var sizes: [String: Int64] = [:]
+        for line in result.stdout.split(separator: "\n") {
+            let cols = line.split(separator: "\t", maxSplits: 1)
+            guard cols.count == 2, let kb = Int64(cols[0]) else { continue }
+            let path = String(cols[1])
+            guard path != appSupport, (path as NSString).lastPathComponent != "MobileSync", kb * 1024 >= minimum else { continue }
+            sizes[path] = kb * 1024
+        }
+        return sizes
     }
 
     static func du(_ path: String) async -> Int64? {
         let result = await Shell.run("/usr/bin/du", ["-sk", path], timeout: 20)
+        guard !result.timedOut else { return nil }
         return result.stdout.split(separator: "\t").first.flatMap { Int64($0) }.map { $0 * 1024 }
     }
 

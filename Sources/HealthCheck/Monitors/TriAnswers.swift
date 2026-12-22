@@ -1,7 +1,7 @@
 import Foundation
 
 enum TriTopic: String {
-    case overview, battery, temperature, memory, disk, network, windows, performance, docker, prints, downloads, storageAdvice, general, unsupported
+    case overview, battery, temperature, memory, disk, network, windows, performance, docker, prints, downloads, storageAdvice, changes, general, unsupported
 
     static func classify(_ question: String, previous: Self? = nil) -> Self {
         let folded = question.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
@@ -19,6 +19,7 @@ enum TriTopic: String {
             return .unsupported
         }
         let storage = has(["disco","armazenamento","espaco","espaço","esaco","espco","espaso","espao","ssd"])
+        if DocTopic.asksWhatChanged(question), storage || has(["mudou", "cresceu"]) { return .changes }
         let followUps: Set<String> = ["e agora","e ai","o que eu faco","qual o proximo passo","onde vejo isso","e onde vejo","como vejo isso","me explica melhor","pode explicar melhor","o que significa isso"]
         if followUps.contains(terms.joined(separator: " ")), let previous, previous != .general && previous != .unsupported {
             return previous == .disk ? .storageAdvice : previous

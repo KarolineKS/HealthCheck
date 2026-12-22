@@ -8,7 +8,7 @@ enum DocTopic: String, CaseIterable, Sendable {
     private static let words: [DocTopic: [String]] = [
         .memory: ["memoria", "ram", "swap", "memory"],
         .disk: ["disco", "espaco", "esaco", "espco", "espaso", "espao", "armazen", "cheio", "limp", "lixeira", "liberar", "ocupa", "arquivos grandes",
-                "cache", "caches", "ssd", "gb", "disk", "storage", "space", "trash", "clean", "archivos", "almacen", "papelera"],
+                "cache", "caches", "ssd", "mudou", "cresceu", "sumiu", "o que mudou", "gb", "disk", "storage", "space", "trash", "clean", "archivos", "almacen", "papelera"],
         .docker: ["docker", "container", "conteiner"],
         .battery: ["bateria", "carga", "carregador", "carregando", "ciclos", "battery", "charg"],
         .sleep: ["dorm", "sono", "de noite", "a noite", "acord", "tampa", "caffeinate", "sleep", "asleep", "overnight", "wake", "duerm"],
@@ -41,6 +41,11 @@ enum DocTopic: String, CaseIterable, Sendable {
                 "como esta meu mac", "esta o meu mac", "slow", "sluggish", "wrong with", "health", "how is my mac", "problema"].contains { q.contains($0) }
     }
 
+    static func asksWhatChanged(_ question: String) -> Bool {
+        let q = fold(question)
+        return ["mudou", "cresceu", "sumiu", "desde ontem", "changed", "grew", "disappeared"].contains { q.contains($0) }
+    }
+
     /// "Why is it slow?" is about memory, disk, processor and heat, in the order the app ranked them.
     static func isSlowness(_ question: String) -> Bool {
         let q = fold(question)
@@ -65,7 +70,7 @@ enum DocTopic: String, CaseIterable, Sendable {
     private var factKeys: Set<String> {
         switch self {
         case .memory: ["memoria", "ram_por_app", "apps_mais_memoria"]
-        case .disk: ["disco", "onde_esta_o_espaco", "lixeira", "snapshots_time_machine", "tela_limpeza", "tela_limpeza_encontrou"]
+        case .disk: ["disco", "o_que_mudou_no_disco", "onde_esta_o_espaco", "lixeira", "snapshots_time_machine", "tela_limpeza", "tela_limpeza_encontrou"]
         case .docker: ["docker", "disco", "ram_por_app"]
         case .battery: ["bateria", "cpu_por_app"]
         case .sleep: ["sono_24h", "bateria"]
@@ -81,7 +86,7 @@ enum DocTopic: String, CaseIterable, Sendable {
     private var conclusionHeads: [String] {
         switch self {
         case .memory: ["MEMÓRIA"]
-        case .disk: ["DISCO", "DOCKER"]
+        case .disk: ["DISCO", "MUDANÇA", "DOCKER"]
         case .docker: ["DOCKER"]
         case .battery: ["BATERIA", "SONO"]
         case .sleep: ["SONO"]
@@ -92,7 +97,7 @@ enum DocTopic: String, CaseIterable, Sendable {
         }
     }
 
-    static let order = ["mac", "memoria", "ram_por_app", "apps_mais_memoria", "disco", "onde_esta_o_espaco", "lixeira", "snapshots_time_machine",
+    static let order = ["mac", "memoria", "ram_por_app", "apps_mais_memoria", "disco", "o_que_mudou_no_disco", "onde_esta_o_espaco", "lixeira", "snapshots_time_machine",
                         "tela_limpeza", "tela_limpeza_encontrou", "docker", "cpu", "cpu_por_app", "apps_mais_cpu", "processo_perguntado",
                         "gpu", "temperatura", "bateria", "sono_24h", "itens_de_inicio", "portas_abertas", "pasta_dos_prints", "prints_ultimas_24h",
                         "busca_de_prints_encontrou", "tendencias", "avisos_que_o_tri_mandou", "conclusoes_do_healthcheck"]
@@ -133,6 +138,7 @@ enum DocTopic: String, CaseIterable, Sendable {
     static func verdict(_ facts: [String: Any], question: String) -> String? {
         let all = facts["conclusoes_do_healthcheck"] as? [String] ?? []
         let topics = detect(question)
+        if asksWhatChanged(question), let line = all.map(withoutNumber).first(where: { $0.hasPrefix("MUDANÇA") }) { return line }
         if topics.count == 1, let topic = topics.first, !isBroad(question) {
             // The subject itself before the related ones: battery health before sleep, heat before what causes it.
             for head in topic.conclusionHeads {

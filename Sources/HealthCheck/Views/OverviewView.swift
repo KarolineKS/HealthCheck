@@ -108,6 +108,7 @@ struct OverviewView: View {
         } content: {
             summaryHero
             VitalsRow()
+            WhatChangedCard(selection: $selection)
             LongHistoryCard()
 
             DisclosureGroup(isExpanded: $showDetails) {

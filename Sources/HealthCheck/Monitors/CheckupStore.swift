@@ -143,12 +143,16 @@ final class CheckupStore {
         async let startupItems = StartupItem.scan()
         async let snapshotCount = SpaceHog.localSnapshots()
         progress = "Medindo onde está o espaço…"
-        async let spaceHogs = SpaceHog.scan()
+        async let spaceMeasured = SpaceHog.measure()
         await context.cleanup.refreshTrashSize()
         sleep = await sleepReport
         startup = await startupItems
         snapshots = await snapshotCount
-        hogs = await spaceHogs
+        let space = await spaceMeasured
+        hogs = SpaceHog.hogs(in: space)
+        let disk = await DiskReader.readInBackground()
+        SpaceHistory.shared.record(SpaceSnapshot(date: Date(), capacity: disk.total, free: disk.free, swap: Int64(clamping: context.system.memory.swapTotal),
+                                                 sizes: space.sizes, unread: space.unread))
         findings = build(context)
         lastRun = Date()
     }

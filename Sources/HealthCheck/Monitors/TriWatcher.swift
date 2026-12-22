@@ -56,6 +56,13 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
                  question: "Meu disco está quase cheio. O que eu limpo primeiro?")
         }
 
+        if let change = SpaceHistory.shared.change(.day), sustained("disk-drop", change.freeDelta <= -10_000_000_000, times: 2) {
+            let top = change.items.first { $0.delta > 0 }
+            send("disk-drop", every: 24, title: "Teu disco perdeu \(Fmt.disk(-change.freeDelta))",
+                 body: "Desde \(SpaceChange.moment(change.since))." + (top.map { " Quem mais cresceu: \($0.name), \(SpaceChange.signed($0.delta))." } ?? ""),
+                 question: "O que mudou no meu disco e o que eu faço?")
+        }
+
         let memory = system.memory
         if sustained("memory", memory.pressure != .normal, times: 3) {
             let heavy = ProcessStore.heaviestApp(processes.processes)

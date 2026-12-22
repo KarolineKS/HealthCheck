@@ -522,6 +522,12 @@ struct TriView: View {
             return Reply(text: text, source: evidence, pane: .memory)
         case .downloads:
             return Reply(text: "No Finder, abre Downloads pela barra lateral. ⌘4 ativa a Galeria pra reconhecer pela miniatura; as setas mudam de arquivo. Na lista, a ordenação por Data de Adição ajuda a achar o último. Se o arquivo não estiver ali, vê o histórico de downloads do navegador: cada app pode usar outro destino.", source: "Orientação do HealthCheck")
+        case .changes:
+            guard let change = SpaceHistory.shared.change(.day) else {
+                return Reply(text: "Ainda não tenho duas medições para comparar. Eu meço as pastas a cada hora com o HealthCheck aberto; daqui a umas 2 horas já consigo dizer o que cresceu.", source: evidence, pane: .spaceCheck)
+            }
+            let lines = change.lines
+            return Reply(text: "**\(lines[0]).**\n\n" + lines.dropFirst().map { "• \($0)" }.joined(separator: "\n"), source: evidence, pane: .spaceCheck)
         case .storageAdvice:
             let disk = system.disk
             let measured = disk.total > 0 && (0...disk.total).contains(disk.free)
