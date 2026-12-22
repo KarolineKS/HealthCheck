@@ -8,4 +8,9 @@ dist/
 .mlx/
 __pycache__/
 *.dmg
-Tests/python/__pycache__/
+
+# Anotações e ferramentas locais
+.specs/
+.kiro/
+skills-lock.json
+video/
