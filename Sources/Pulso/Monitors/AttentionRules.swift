@@ -9,10 +9,15 @@ struct AttentionRules {
     private var recoveryStarted: TimeInterval?
     private var lastReading: TimeInterval?
 
+    /// Swap worth half the RAM means the open apps don't fit, even in the moments when macOS reports normal pressure.
+    static func swapIsHeavy(used: UInt64, total: UInt64) -> Bool { total > 0 && used >= total / 2 }
+
+    /// The one rule for "is the disk full?", used by every screen, alert and the Doc.
+    /// The 5% part only counts below 50 GB free: 5% of a 4 TB disk is plenty.
     static func diskLevel(capacity: Int64, free: Int64) -> DiskLevel {
         guard capacity > 0, (0...capacity).contains(free) else { return .normal }
         if free < 5_000_000_000 { return .critical }
-        if free < 20_000_000_000 || Double(free) / Double(capacity) < 0.05 { return .low }
+        if free < 20_000_000_000 || (free < 50_000_000_000 && Double(free) / Double(capacity) < 0.05) { return .low }
         return .normal
     }
 

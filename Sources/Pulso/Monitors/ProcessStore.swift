@@ -24,6 +24,8 @@ struct ProcInfo: Identifiable, Hashable {
     var id: Int32 { pid }
     var isMine: Bool { uid == getuid() }
     var isSystem: Bool { uid == 0 || user.hasPrefix("_") }
+    /// Only the person's own processes, and only when we can tell this PID hasn't been reused.
+    var canQuit: Bool { isMine && !isSystem && pid > 1 && pid != getpid() && started != nil }
 }
 
 struct AppMeta: Sendable {
@@ -56,7 +58,14 @@ final class ProcessSampler: @unchecked Sendable {
         for pid in pids.prefix(Int(max(count, 0))) where pid > 0 {
             var bsd = proc_bsdinfo()
             let bsdSize = Int32(MemoryLayout<proc_bsdinfo>.stride)
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, bsdSize) == bsdSize else { continue }
+            if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, bsdSize) != bsdSize {
+                // Processes of macOS and other users only give the short version; numbers come from `ps`.
+                guard let other = Self.otherUserProcess(pid), let stats = fallback[pid] else { continue }
+                result.append(ProcInfo(pid: pid, ppid: other.ppid, name: other.name, path: other.path,
+                                       user: userName(other.uid), uid: other.uid, cpu: stats.cpu, memory: stats.rss,
+                                       threads: 0, bundleID: apps[pid]?.bundleID, isApp: false, started: nil))
+                continue
+            }
 
             var pathBuffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
             let path = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count)) > 0 ? String(cString: pathBuffer) : ""
@@ -119,6 +128,16 @@ final class ProcessSampler: @unchecked Sendable {
         }
         lastCPUTime = cpuTimes
         return result
+    }
+
+    private static func otherUserProcess(_ pid: pid_t) -> (ppid: Int32, uid: UInt32, name: String, path: String)? {
+        var short = proc_bsdshortinfo()
+        let size = Int32(MemoryLayout<proc_bsdshortinfo>.stride)
+        guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &short, size) == size else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let path = proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
+        let name = path.isEmpty ? Sys.tupleString(short.pbsi_comm) : (path as NSString).lastPathComponent
+        return (Int32(bitPattern: short.pbsi_ppid), short.pbsi_uid, name, path)
     }
 
     static func startTime(_ info: proc_bsdinfo) -> Date? {
@@ -230,6 +249,16 @@ final class ProcessStore {
         }
     }
 
+    /// The open app (all its parts summed) that uses the most memory, among those the person can close.
+    nonisolated static func heaviestApp(_ list: [ProcInfo]) -> (name: String, bytes: Int64)? { heaviestApps(list, limit: 1).first }
+
+    nonisolated static func heaviestApps(_ list: [ProcInfo], limit: Int) -> [(name: String, bytes: Int64)] {
+        Dictionary(grouping: list.filter { $0.isMine && $0.memory > 0 && $0.pid != getpid() }, by: { MemoryExplainer.appName($0) })
+            .filter { name, parts in parts.contains(where: \.isApp) && name != "Finder" }
+            .map { (name: $0.key, bytes: $0.value.reduce(Int64(0)) { $0 + $1.memory }) }
+            .sorted { $0.bytes > $1.bytes }.prefix(limit).map { $0 }
+    }
+
     func top(by keyPath: KeyPath<ProcInfo, Double>, limit: Int) -> [ProcInfo] {
         Array(processes.sorted { $0[keyPath: keyPath] > $1[keyPath: keyPath] }.prefix(limit))
     }
@@ -242,6 +271,8 @@ final class ProcessStore {
         processes.first { $0.pid == pid }
     }
 
+    /// Asks one of the person's own processes to quit. Apps get a normal Quit (they can ask to save first);
+    /// `force` ends it without asking. Refuses when the PID now belongs to something else.
     @discardableResult
     func terminate(identified process: ProcInfo, force: Bool) -> Bool {
         var info = proc_bsdinfo()
@@ -262,34 +293,14 @@ final class ProcessStore {
             scheduleRefresh()
             return true
         }
-        return terminate(pid: process.pid, force: force, allowAdmin: false)
-    }
-
-    /// Asks a process to quit. Apps get a normal Quit (they can ask to save first);
-    /// `force` kills without asking. A process of the system asks for the admin password.
-    @discardableResult
-    func terminate(pid: Int32, force: Bool, allowAdmin: Bool = true) -> Bool {
         lastError = nil
-        if let app = NSRunningApplication(processIdentifier: pid) {
-            let done = force ? app.forceTerminate() : app.terminate()
-            if done { scheduleRefresh(); return true }
+        let app = NSRunningApplication(processIdentifier: process.pid)
+        guard app?.forceTerminate() == true || kill(process.pid, force ? SIGKILL : SIGTERM) == 0 else {
+            lastError = String(cString: strerror(errno))
+            return false
         }
-        if kill(pid, force ? SIGKILL : SIGTERM) == 0 {
-            scheduleRefresh()
-            return true
-        }
-        if errno == EPERM, allowAdmin {
-            switch Admin.run("/bin/kill -\(force ? "KILL" : "TERM") \(pid)") {
-            case .success:
-                scheduleRefresh()
-                return true
-            case .failure(let error):
-                if !error.cancelled { lastError = error.message }
-                return false
-            }
-        }
-        lastError = String(cString: strerror(errno))
-        return false
+        scheduleRefresh()
+        return true
     }
 
     private func scheduleRefresh() {

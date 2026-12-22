@@ -162,6 +162,8 @@ struct RingGauge: View {
     let accent: Accent
     var lineWidth: CGFloat = 12
     var label: String?
+    /// Replaces the accent when the value itself is a warning.
+    var alert: Color?
 
     var body: some View {
         ZStack {
@@ -169,7 +171,7 @@ struct RingGauge: View {
             Circle()
                 .trim(from: 0, to: value.isFinite ? min(max(value / 100, 0), 1) : 0)
                 .stroke(
-                    AngularGradient(colors: [accent.start, accent.end, accent.start], center: .center),
+                    AngularGradient(colors: alert.map { [$0, $0] } ?? [accent.start, accent.end, accent.start], center: .center),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .padding(lineWidth / 2)
@@ -524,6 +526,7 @@ struct ProcessRow: View {
     var value: String
     var valueColor: Color = .primary
     var onQuit: (() -> Void)?
+    @State private var confirming = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -542,12 +545,20 @@ struct ProcessRow: View {
                 .font(.callout.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
-            if let onQuit {
-                Button(action: onQuit) {
+            if let onQuit, process.canQuit {
+                Button { confirming = true } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
                 .help("Encerrar \(process.name)")
+                .accessibilityLabel("Encerrar \(process.name)")
+                .confirmationDialog("Encerrar \(process.name)?", isPresented: $confirming) {
+                    Button("Encerrar", role: .destructive, action: onQuit)
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    Text(process.isApp ? "O app fecha normalmente; se houver algo não salvo, ele pergunta antes."
+                         : "É um processo sem janela: ele para na hora e o app que o usa pode ser afetado.")
+                }
             }
         }
         .padding(.vertical, 2)

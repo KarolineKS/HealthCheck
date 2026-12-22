@@ -49,21 +49,20 @@ final class TriWatcher: NSObject, UNUserNotificationCenterDelegate {
     private func check(system: SystemMonitor, processes: ProcessStore, docker: DockerStore) {
         guard enabled else { return }
         let disk = system.disk
-        if disk.total > 0, sustained("disk", Double(disk.free) / Double(disk.total) < 0.06 || disk.free < 8_000_000_000, times: 2) {
+        if disk.total > 0, sustained("disk", AttentionRules.diskLevel(capacity: disk.total, free: disk.free) != .normal, times: 2) {
             let docker = docker.safeReclaimable > 1_000_000_000 ? " A limpeza segura do Docker devolve ~\(Fmt.disk(docker.safeReclaimable)) sem risco." : ""
-            send("disk", every: 6, title: "Disco quase cheio: \(Fmt.disk(disk.free)) livres",
-                 body: "Com tão pouco espaço o Mac fica lento e não atualiza.\(docker)",
+            send("disk", every: 6, title: "Pouco espaço no disco: \(Fmt.disk(disk.free)) livres",
+                 body: "Com pouco espaço o Mac pode ficar lento e não conseguir atualizar.\(docker)",
                  question: "Meu disco está quase cheio. O que eu limpo primeiro?")
         }
 
         let memory = system.memory
         if sustained("memory", memory.pressure != .normal, times: 3) {
-            let heavy = Dictionary(grouping: processes.processes, by: { MemoryExplainer.appName($0) })
-                .map { ($0.key, $0.value.reduce(Int64(0)) { $0 + $1.memory }) }.max { $0.1 < $1.1 }
-            send("memory", every: 2, title: "Memória no limite",
-                 body: "Faz 3 minutos que a RAM não dá conta (\(Fmt.memory(memory.swapUsed)) no disco)."
-                    + (heavy.map { " \($0.0) usa \(Fmt.memory($0.1)); fechar ele alivia." } ?? ""),
-                 question: "A memória está no limite. O que eu fecho?")
+            let heavy = ProcessStore.heaviestApp(processes.processes)
+            send("memory", every: 2, title: memory.pressure == .critical ? "Memória no limite" : "Memória apertada",
+                 body: "Faz 3 minutos que o macOS sinaliza falta de RAM (\(Fmt.memory(memory.swapUsed)) no disco)."
+                    + (heavy.map { " \($0.name) usa \(Fmt.memory($0.bytes)); fechar ele alivia." } ?? ""),
+                 question: "A memória está apertada. O que eu fecho?")
         }
 
         let hog = processes.processes.filter { $0.sustainedCPU && $0.cpu > 120 }.max { $0.cpu < $1.cpu }

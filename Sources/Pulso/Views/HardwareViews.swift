@@ -21,8 +21,8 @@ struct CPUView: View {
                          tint: Color.load(cpu.total))
                 StatTile(title: "Apps (usuário)", value: Fmt.percent(cpu.user), symbol: "person", accent: .cpu)
                 StatTile(title: "Sistema", value: Fmt.percent(cpu.system), symbol: "gearshape.2", accent: .cpu)
-                StatTile(title: "Carga média", value: String(format: "%.2f", cpu.load1),
-                         detail: String(format: "5 min %.2f · 15 min %.2f", cpu.load5, cpu.load15),
+                StatTile(title: "Carga média", value: Fmt.number(cpu.load1, decimals: 2),
+                         detail: "5 min \(Fmt.number(cpu.load5, decimals: 2)) · 15 min \(Fmt.number(cpu.load15, decimals: 2))",
                          symbol: "chart.bar", accent: .cpu)
             }
 
@@ -45,12 +45,13 @@ struct CPUView: View {
             }
 
             Card(title: "Processos que mais usam CPU", symbol: "flame", accent: .cpu) {
+                if let error = processes.lastError { Banner(text: error) { processes.lastError = nil } }
                 Text("100% equivale a um núcleo inteiro; um app pode passar disso usando vários.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(processes.top(by: \.cpu, limit: 10)) { process in
                     ProcessRow(process: process, value: Fmt.percent(process.cpu, decimals: 1),
                                valueColor: Color.load(process.cpu)) {
-                        processes.terminate(pid: process.pid, force: false)
+                        processes.terminate(identified: process, force: false)
                     }
                     Divider().opacity(0.4)
                 }
@@ -199,11 +200,12 @@ struct MemoryView: View {
             .font(.callout)
 
             Card(title: "Quem está usando mais memória", symbol: "person.3", accent: .memory) {
+                if let error = processes.lastError { Banner(text: error) { processes.lastError = nil } }
                 Text("“Encerrar” pede para o app fechar normalmente — ele pode perguntar se você quer salvar.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(processes.topMemory(limit: 12)) { process in
                     ProcessRow(process: process, value: Fmt.memory(process.memory)) {
-                        processes.terminate(pid: process.pid, force: false)
+                        processes.terminate(identified: process, force: false)
                     }
                     Divider().opacity(0.4)
                 }
@@ -264,14 +266,16 @@ struct MemoryExplainer: View {
     }
 
     private var verdict: (String, String, Color) {
-        let heavy = groups.first.map { "\($0.name) (\(Fmt.memory($0.bytes)))" } ?? "um app pesado"
+        let heavy = ProcessStore.heaviestApp(processes).map { "\($0.name) (\(Fmt.memory($0.bytes)))" } ?? "um app pesado"
         switch memory.pressure {
         case .critical:
-            return ("A RAM não está dando conta", "O Mac está trocando dados com o disco o tempo todo, por isso trava. Fecha \(heavy) ou outros apps grandes agora.", .red)
+            return ("A RAM não está dando conta", "O Mac está trocando dados com o disco o tempo todo, e isso deixa tudo lento. Fecha \(heavy) ou outros apps grandes agora.", .red)
         case .warning:
             return ("A memória está apertada", "Já tem \(Fmt.memory(memory.swapUsed)) indo para o disco. Quem mais pesa: \(heavy). Fechar ele alivia na hora.", .orange)
+        case .normal where AttentionRules.swapIsHeavy(used: memory.swapUsed, total: memory.total):
+            return ("Falta RAM para tudo o que está aberto", "O macOS não deu alerta agora, mas \(Fmt.memory(memory.swapUsed)) estão no disco porque não cabem na RAM. Trocar de app pode ficar lento. Quem mais pesa: \(heavy). Fechar ele alivia.", .orange)
         case .normal where memory.swapUsed > 2_000_000_000:
-            return ("Funcionando, mas já faltou RAM antes", "Agora está tranquilo, mas o Mac precisou usar \(Fmt.memory(memory.swapUsed)) do disco como memória em algum momento (o swap só zera ao reiniciar). Quem mais pesa: \(heavy).", .orange)
+            return ("Funcionando, mas já faltou RAM antes", "Agora está tranquilo, mas o Mac precisou usar \(Fmt.memory(memory.swapUsed)) do disco como memória em algum momento (o swap diminui aos poucos; reiniciar zera). Quem mais pesa: \(heavy).", .orange)
         default:
             return ("A memória está folgada", "RAM “cheia” no Mac é normal: o macOS usa o que sobra como cache para abrir tudo mais rápido, e devolve na hora quando precisa.", Color(hex: 0x2FBF8F))
         }
@@ -294,7 +298,7 @@ struct MemoryExplainer: View {
                 row(Color(hex: 0xEC4899), "Fixa", memory.wired, "Reservada pelo macOS e pela GPU. Não pode sair da RAM.")
                 row(Color(hex: 0xF59E0B), "Comprimida", memory.compressed, "Dados de apps parados que o macOS espremeu para caber mais. Muita compressão = RAM apertada.")
                 row(Color(hex: 0x38BDF8), "Cache de arquivos", memory.cached, "Arquivos abertos há pouco, guardados para abrir rápido. Na prática conta como livre.")
-                row(Color.gray, "Swap (no disco)", memory.swapUsed, "Quando a RAM não basta, o macOS usa o SSD como memória. É bem mais lento. Zera ao reiniciar.")
+                row(Color.gray, "Swap (no disco)", memory.swapUsed, "Quando a RAM não basta, o macOS usa o SSD como memória. É bem mais lento. O macOS devolve aos poucos.")
             }
 
             if !groups.isEmpty {

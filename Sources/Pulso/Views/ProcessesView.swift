@@ -90,7 +90,7 @@ struct ProcessesView: View {
                 }
                 .width(min: 180, ideal: 260)
                 TableColumn("CPU agora", value: \.cpu) { process in
-                    Text(process.hasIntervalCPU ? Fmt.percent(process.cpu, decimals: 1) : "—")
+                    Text(process.hasIntervalCPU || !process.isMine ? Fmt.percent(process.cpu, decimals: 1) : "—")
                         .monospacedDigit()
                         .foregroundStyle(process.sustainedCPU ? .orange : .primary)
                 }
@@ -215,8 +215,8 @@ struct ProcessesView: View {
 
     @ViewBuilder
     private func actions(for process: ProcInfo) -> some View {
-        Button("Encerrar") { store.terminate(identified: process, force: false) }.disabled(!canQuit(process))
-        Button("Forçar encerramento…") { confirmForce = process }.disabled(!canQuit(process))
+        Button("Encerrar") { store.terminate(identified: process, force: false) }.disabled(!process.canQuit)
+        Button("Forçar encerramento…") { confirmForce = process }.disabled(!process.canQuit)
         Divider()
         if !process.path.isEmpty {
             Button("Mostrar no Finder") {
@@ -227,10 +227,6 @@ struct ProcessesView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString("\(process.pid)", forType: .string)
         }
-    }
-
-    private func canQuit(_ process: ProcInfo) -> Bool {
-        process.isMine && !process.isSystem && process.pid != ProcessInfo.processInfo.processIdentifier && process.started != nil
     }
 
     private func detailBar(_ process: ProcInfo) -> some View {

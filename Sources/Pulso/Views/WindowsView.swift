@@ -22,7 +22,7 @@ struct WindowsView: View {
         var id: Int32 { pid }
     }
 
-    private var withoutWindows: [OpenApp] { apps.filter { $0.windows == 0 }.sorted { $0.memory > $1.memory } }
+    private var withoutWindows: [OpenApp] { apps.filter { $0.windows == 0 && $0.name != "Finder" && $0.pid != getpid() }.sorted { $0.memory > $1.memory } }
     private var withWindows: [OpenApp] { apps.filter { $0.windows > 0 }.sorted { $0.memory > $1.memory } }
 
     var body: some View {
