@@ -137,7 +137,7 @@ struct LongHistoryCard: View {
         case .memory:
             let first = data.first?.swapGB ?? 0, last = data.last?.swapGB ?? 0
             if last - first > 1 { return String(format: "O swap cresceu %.1f GB nesse período: a RAM ficou curta em algum momento.", last - first) }
-            return last > 2 ? "O swap está alto mas estável: faltou RAM antes e o macOS ainda não devolveu (só zera ao reiniciar)."
+            return last > 2 ? "O swap está alto mas estável: faltou RAM antes e o macOS ainda não devolveu (diminui aos poucos; reiniciar zera)."
                             : "Swap baixo: a RAM está dando conta."
         case .temperature:
             let temps = data.compactMap(\.temperature).filter(PlotLayout.validTemperature)

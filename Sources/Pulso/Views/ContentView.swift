@@ -184,13 +184,21 @@ struct ContentView: View {
                     Text("\(Fmt.disk(system.disk.free)) livres")
                         .font(.caption.weight(.semibold))
                     ProgressView(value: system.disk.usedPercent, total: 100)
-                        .tint(Color.load(system.disk.usedPercent))
+                        .tint(diskTint)
                         .controlSize(.small)
                 }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
             .help("Disco: \(Fmt.disk(system.disk.used)) usados de \(Fmt.disk(system.disk.total))")
+        }
+    }
+
+    private var diskTint: Color {
+        switch AttentionRules.diskLevel(capacity: system.disk.total, free: system.disk.free) {
+        case .normal: Accent.disk.start
+        case .low: Color(hex: 0xF59E0B)
+        case .critical: Color(hex: 0xEF4444)
         }
     }
 

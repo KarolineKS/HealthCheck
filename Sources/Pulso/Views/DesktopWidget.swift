@@ -68,7 +68,7 @@ struct DesktopWidgetView: View {
                 note: memory.swapUsed > 1_000_000_000 ? "+\(Fmt.memory(memory.swapUsed)) swap" : nil)
             row("Disco", "\(Fmt.disk(disk.free)) livres",
                 fraction: disk.total > 0 ? 1 - Double(disk.free) / Double(disk.total) : 0,
-                color: disk.total > 0 && Double(disk.free) / Double(disk.total) < 0.1 ? Color(hex: 0xE5534B) : Color(hex: 0x38BDF8))
+                color: AttentionRules.diskLevel(capacity: disk.total, free: disk.free) != .normal ? Color(hex: 0xE5534B) : Color(hex: 0x38BDF8))
             if let battery = system.battery, let charge = battery.charge {
                 row("Bateria", Fmt.percent(charge) + (battery.isCharging == true ? " ⚡︎" : ""), fraction: charge / 100,
                     color: charge < 20 ? Color(hex: 0xE5534B) : Color(hex: 0xE8A33D))
@@ -99,8 +99,8 @@ struct DesktopWidgetView: View {
 
     private var statusText: String {
         let disk = system.disk
-        if disk.total > 0, Double(disk.free) / Double(disk.total) < 0.06 { return "disco cheio" }
-        if system.memory.pressure != .normal { return "memória no limite" }
+        if AttentionRules.diskLevel(capacity: disk.total, free: disk.free) != .normal { return "pouco espaço" }
+        if system.memory.pressure != .normal { return system.memory.pressure == .critical ? "memória no limite" : "memória apertada" }
         if system.thermal == .serious || system.thermal == .critical { return "quente" }
         return "tudo certo"
     }

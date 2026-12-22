@@ -8,7 +8,7 @@ enum CaptureCLI {
     static var requested: (folder: URL, panes: [Pane], dark: Bool)? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--capturar"), i + 1 < args.count else { return nil }
-        let names = args.dropFirst(i + 2).filter { !$0.hasPrefix("--") }
+        let names = args.dropFirst(i + 2).filter { !$0.hasPrefix("--") && Int($0) == nil }
         let panes = names.isEmpty ? Pane.allCases : names.compactMap(Pane.init(rawValue:))
         return (URL(fileURLWithPath: args[i + 1], isDirectory: true), panes, args.contains("--escuro"))
     }
@@ -16,6 +16,9 @@ enum CaptureCLI {
     static func run(folder: URL, panes: [Pane], dark: Bool) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let compact = CommandLine.arguments.contains("--compacto")
+        // `--segundos 30` keeps a screen up for longer, to measure what it costs.
+        let args = CommandLine.arguments
+        let wait = args.firstIndex(of: "--segundos").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil }
         let width: CGFloat = compact ? 870 : 1180
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let system = SystemMonitor(), processes = ProcessStore(), ports = PortStore()
@@ -34,7 +37,7 @@ enum CaptureCLI {
             try? await Task.sleep(for: .seconds(4))
             for pane in panes {
                 window.contentView = NSHostingView(rootView: root(pane))
-                try? await Task.sleep(for: .seconds(pane == .checkup || pane == .spaceCheck || pane == .startup || pane == .overview ? 14 : 3))
+                try? await Task.sleep(for: .seconds(wait ?? (pane == .checkup || pane == .spaceCheck || pane == .startup || pane == .overview ? 14 : 3)))
                 guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
                 view.cacheDisplay(in: view.bounds, to: rep)
                 let url = folder.appendingPathComponent("\(pane.rawValue)\(dark ? "-escuro" : "").png")

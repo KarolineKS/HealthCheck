@@ -5,6 +5,8 @@ import Darwin
 // MARK: - CPU
 
 struct CPUSnapshot {
+    /// CPU use is the difference between two samples; the first one has nothing to compare with.
+    var valid = false
     var total: Double = 0
     var user: Double = 0
     var system: Double = 0
@@ -64,6 +66,7 @@ final class CPUReader {
             totalSum += total
         }
         if totalSum > 0 {
+            snapshot.valid = true
             snapshot.user = userSum / totalSum * 100
             snapshot.system = systemSum / totalSum * 100
             snapshot.total = snapshot.user + snapshot.system
@@ -206,40 +209,53 @@ enum GPUReader {
 // MARK: - Network
 
 struct NetworkSnapshot {
+    var valid = false
     var download: Double = 0
     var upload: Double = 0
 }
 
 final class NetworkReader {
-    private var previous: (received: UInt64, sent: UInt64, time: Date)?
+    struct Counters: Equatable { var received: UInt32; var sent: UInt32 }
+    private var previous: (counters: [String: Counters], uptime: TimeInterval)?
 
     func read() -> NetworkSnapshot {
-        var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0, let first = head else { return NetworkSnapshot() }
-        defer { freeifaddrs(head) }
+        guard let counters = Self.counters() else { return NetworkSnapshot() }
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { previous = (counters, now) }
+        guard let previous else { return NetworkSnapshot() }
+        return Self.rate(from: previous.counters, to: counters, seconds: now - previous.uptime)
+    }
 
-        var received: UInt64 = 0
-        var sent: UInt64 = 0
+    /// The kernel counters are 32-bit and wrap around every 4 GB, so each interface is compared on its own.
+    static func rate(from before: [String: Counters], to now: [String: Counters], seconds: TimeInterval) -> NetworkSnapshot {
+        guard seconds > 0 else { return NetworkSnapshot() }
+        var received = 0.0, sent = 0.0
+        for (name, current) in now {
+            guard let old = before[name] else { continue } // just appeared: nothing to compare with
+            let down = current.received &- old.received, up = current.sent &- old.sent
+            // More than half the range in one sample means the interface was reset, not that it wrapped.
+            if down < 1 << 31 { received += Double(down) }
+            if up < 1 << 31 { sent += Double(up) }
+        }
+        return NetworkSnapshot(valid: true, download: received / seconds, upload: sent / seconds)
+    }
+
+    private static func counters() -> [String: Counters]? {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return nil }
+        defer { freeifaddrs(head) }
+        var result: [String: Counters] = [:]
         var cursor: UnsafeMutablePointer<ifaddrs>? = first
         while let entry = cursor?.pointee {
+            let name = String(cString: entry.ifa_name)
             if let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
-               let data = entry.ifa_data, String(cString: entry.ifa_name).hasPrefix("en") {
+               let data = entry.ifa_data, name.hasPrefix("en") {
                 let counters = data.assumingMemoryBound(to: if_data.self).pointee
-                received += UInt64(counters.ifi_ibytes)
-                sent += UInt64(counters.ifi_obytes)
+                result[name] = Counters(received: counters.ifi_ibytes, sent: counters.ifi_obytes)
             }
             cursor = entry.ifa_next
         }
-
-        let now = Date()
-        defer { previous = (received, sent, now) }
-        guard let previous else { return NetworkSnapshot() }
-        let seconds = now.timeIntervalSince(previous.time)
-        guard seconds > 0 else { return NetworkSnapshot() }
-        // The kernel counters are 32-bit and wrap around; skip a sample when that happens.
-        let down = received >= previous.received ? Double(received - previous.received) / seconds : 0
-        let up = sent >= previous.sent ? Double(sent - previous.sent) / seconds : 0
-        return NetworkSnapshot(download: down, upload: up)
+        return result
     }
 }
 
@@ -268,6 +284,11 @@ enum DiskReader {
             free: free,
             available: max(free, values.volumeAvailableCapacityForImportantUsage ?? 0)
         )
+    }
+
+    /// The "available" part asks a system service that can take a moment, so never wait for it on the main thread.
+    static func readInBackground() async -> DiskSnapshot {
+        await Task.detached(priority: .userInitiated) { read() }.value
     }
 }
 

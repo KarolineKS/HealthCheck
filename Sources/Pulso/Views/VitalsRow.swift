@@ -8,20 +8,20 @@ struct VitalsRow: View {
     var body: some View {
         let memory = system.memory
         let disk = system.disk
-        let diskFreePct = disk.total > 0 ? Double(disk.free) / Double(disk.total) * 100 : 100
+        let diskLevel = AttentionRules.diskLevel(capacity: disk.total, free: disk.free)
         HStack(spacing: 10) {
             VitalTile(title: "CPU", value: Fmt.percent(system.cpu.total),
-                      note: system.cpu.total > 80 ? "bem ocupada" : "tranquila",
-                      level: system.cpu.total > 85 ? .warning : .good,
+                      note: system.cpu.total < 60 ? "tranquila" : system.cpu.total < 85 ? "ocupada" : "bem ocupada",
+                      level: system.cpu.total >= 85 ? .warning : .good,
                       samples: system.cpuHistory.map(\.value), color: Color(hex: 0x2FBF8F))
             VitalTile(title: "Memória", value: memory.pressure == .normal ? "OK" : memory.pressure.label,
-                      note: "\(Fmt.memory(memory.used)) em uso · \(Fmt.memory(memory.swapUsed)) swap",
+                      note: "\(Fmt.memory(memory.used)) em uso" + (memory.swapUsed > 0 ? " · \(Fmt.memory(memory.swapUsed)) swap" : ""),
                       level: memory.pressure == .critical ? .critical : memory.pressure == .warning || memory.swapUsed > 4_000_000_000 ? .warning : .good,
                       samples: system.memoryHistory.map(\.value), color: Color(hex: 0x8B5CF6))
             temperatureTile
             VitalTile(title: "Disco", value: Fmt.disk(disk.free),
-                      note: diskFreePct < 10 ? "livres · quase cheio" : "livres",
-                      level: diskFreePct < 6 ? .critical : diskFreePct < 12 ? .warning : .good,
+                      note: diskLevel == .critical ? "livres · quase cheio" : diskLevel == .low ? "livres · pouco" : "livres",
+                      level: diskLevel == .critical ? .critical : diskLevel == .low ? .warning : .good,
                       samples: system.minutes.suffix(120).map(\.diskFreeGB), color: Color(hex: 0x38BDF8))
             if let battery = system.battery, let charge = battery.charge {
                 VitalTile(title: "Bateria", value: Fmt.percent(charge),

@@ -66,6 +66,7 @@ final class SystemMonitor {
     @ObservationIgnored private let modelIdentifier = Sys.string("hw.model")
     @ObservationIgnored private var lastThermalRequest: TimeInterval?
     @ObservationIgnored private var readingTemperature = false
+    @ObservationIgnored private var readingDisk = false
     @ObservationIgnored private var tickCount = 0
 
     init() {
@@ -75,7 +76,14 @@ final class SystemMonitor {
     }
 
     func refreshDisk() {
-        disk = DiskReader.read()
+        guard !readingDisk else { return }
+        readingDisk = true
+        Task { [weak self] in
+            let snapshot = await DiskReader.readInBackground()
+            guard let self else { return }
+            self.readingDisk = false
+            if snapshot.total > 0 { self.disk = snapshot }
+        }
     }
 
     private func schedule() {
@@ -105,22 +113,24 @@ final class SystemMonitor {
         network = networkReader.read()
         thermal = ProcessInfo.processInfo.thermalState
         sampleCPUTemperature(uptime: uptime)
-        if tickCount % 5 == 0 { disk = DiskReader.read() }
+        if tickCount % 5 == 0 { refreshDisk() }
         tickCount += 1
 
-        append(&cpuHistory, cpu.total, at: now)
+        if cpu.valid { append(&cpuHistory, cpu.total, at: now) }
         append(&memoryHistory, memory.usedPercent, at: now)
         append(&gpuHistory, gpu.utilization, at: now)
-        append(&downloadHistory, network.download, at: now)
-        append(&uploadHistory, network.upload, at: now)
+        if network.valid {
+            append(&downloadHistory, network.download, at: now)
+            append(&uploadHistory, network.upload, at: now)
+        }
         recordMinute(now)
     }
 
     private func recordMinute(_ now: Date) {
-        minuteCPU.append(cpu.total)
+        if cpu.valid { minuteCPU.append(cpu.total) }
         minuteMemory.append(memory.usedPercent)
         if let t = cpuTemperature?.hottest { minuteTemps.append(t) }
-        guard now.timeIntervalSince(minuteStart) >= 60 else { return }
+        guard now.timeIntervalSince(minuteStart) >= 60, !minuteCPU.isEmpty else { return }
         let avg = { (values: [Double]) in values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count) }
         minutes.append(MinutePoint(date: now, cpu: avg(minuteCPU), memory: avg(minuteMemory),
                                    swapGB: Double(memory.swapUsed) / 1_073_741_824, diskFreeGB: Double(disk.free) / 1_000_000_000,
@@ -134,7 +144,7 @@ final class SystemMonitor {
 
     nonisolated static var minutesURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Pulso")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !AppMode.isReadOnly { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         return dir.appending(path: "historico.json")
     }
 
@@ -145,6 +155,7 @@ final class SystemMonitor {
     }
 
     nonisolated static func saveMinutes(_ points: [MinutePoint]) {
+        guard !AppMode.isReadOnly else { return }
         if let data = try? JSONEncoder().encode(points) { try? data.write(to: minutesURL, options: .atomic) }
     }
 
