@@ -11,6 +11,12 @@ struct SleepReport: Sendable, Equatable {
         let duration: String
         var id: String { "\(pid)-\(kind)-\(reason)" }
 
+        /// "20:27:22" → "20 h 27 min".
+        var durationText: String {
+            let minutes = TriFacts.minutes(duration)
+            return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
+        }
+
         /// Display assertions like "Powerd - Prevent sleep while display is on" are normal.
         var isNormal: Bool {
             ["powerd", "WindowServer", "bluetoothd", "sharingd", "coreaudiod", "useractivityd"].contains(process) || kind == "UserIsActive"
@@ -31,9 +37,16 @@ struct SleepReport: Sendable, Equatable {
 
     var blockers: [Blocker] = []
     var wakes: [Wake] = []
-    /// Battery percentage lost while asleep in the last 24 h (sum of drops between sleep and wake).
+    /// Battery percentage lost while asleep and unplugged in the last 24 h, and for how long that was.
+    /// Sleep with the charger on counts for neither.
     var sleepDrop: Int?
     var sleptHours: Double = 0
+
+    /// The loss scaled to an 8 h night. nil when there was too little unplugged sleep to say anything.
+    var dropPerNight: Double? {
+        guard let sleepDrop, sleptHours >= 2 else { return nil }
+        return Double(sleepDrop) / sleptHours * 8
+    }
 
     var darkWakes24h: Int { wakes.filter(\.dark).count }
     var userWakes24h: Int { wakes.filter { !$0.dark }.count }
@@ -61,12 +74,24 @@ struct SleepReport: Sendable, Equatable {
         async let assertions = Shell.run("/usr/bin/pmset", ["-g", "assertions"], timeout: 8)
         async let log = Shell.run("/usr/bin/pmset", ["-g", "log"], timeout: 15)
         var report = SleepReport()
-        report.blockers = parseAssertions(await assertions.stdout)
+        report.blockers = parseAssertions(await assertions.stdout).map(named)
         let parsed = parseLog(await log.stdout, since: Date().addingTimeInterval(-24 * 3600))
         report.wakes = parsed.wakes
         report.sleepDrop = parsed.drop
         report.sleptHours = parsed.hours
         return report
+    }
+
+    /// Many apps are "Electron" inside: the name people know is the one of the .app the process runs from.
+    private static func named(_ blocker: Blocker) -> Blocker {
+        var buffer = [CChar](repeating: 0, count: 4096)
+        guard !blocker.isNormal, proc_pidpath(blocker.pid, &buffer, UInt32(buffer.count)) > 0,
+              let app = appName(inPath: String(cString: buffer)) else { return blocker }
+        return Blocker(process: app, pid: blocker.pid, kind: blocker.kind, reason: blocker.reason, duration: blocker.duration)
+    }
+
+    static func appName(inPath path: String) -> String? {
+        path.split(separator: "/").first { $0.hasSuffix(".app") }.map { String($0.dropLast(4)) }
     }
 
     static func parseAssertions(_ text: String) -> [Blocker] {
@@ -87,28 +112,34 @@ struct SleepReport: Sendable, Equatable {
         let charge = try! NSRegularExpression(pattern: #"Charge:\s?(\d+)%"#)
         var wakes: [Wake] = []
         var drop = 0, measured = false
-        var sleepStart: (Date, Int?)?
+        // Last event of the current sleep, from "Entering Sleep" until the person wakes the Mac.
+        var last: (date: Date, percent: Int?, battery: Bool)?
         var hours = 0.0
-        for line in text.split(separator: "\n") where line.count > 26 && line.first == "2" {
-            guard let date = formatter.date(from: String(line.prefix(25))), date >= since else { continue }
-            let rest = line.dropFirst(26)
-            let ns = String(rest)
+        // The log has tens of thousands of lines and only a few hundred matter: look at the kind of event first,
+        // in plain bytes, because reading the date is what costs.
+        for line in text.utf8.split(separator: UInt8(ascii: "\n")) where line.first == UInt8(ascii: "2") {
+            guard line.count > 26 else { continue }
+            let event = line.dropFirst(26)
+            guard ["Sleep", "DarkWake", "Wake "].contains(where: { event.starts(with: $0.utf8) }) else { continue }
+            let ns = String(decoding: event, as: UTF8.self)
+            let sleeps = ns.hasPrefix("Sleep") && ns.contains("Entering Sleep")
+            let darkWakes = ns.hasPrefix("DarkWake") && ns.contains("DarkWake from")
+            let fullWake = ns.hasPrefix("Wake ") && ns.contains("Wake from")
+            guard sleeps || darkWakes || fullWake,
+                  let date = formatter.date(from: String(decoding: line.prefix(25), as: UTF8.self)), date >= since else { continue }
             let percent = charge.firstMatch(in: ns, range: NSRange(ns.startIndex..., in: ns))
                 .flatMap { Range($0.range(at: 1), in: ns) }.flatMap { Int(ns[$0]) }
-            if rest.hasPrefix("Sleep") && ns.contains("Entering Sleep") {
-                if sleepStart == nil { sleepStart = (date, percent) }
-            } else if rest.hasPrefix("DarkWake") && ns.contains("DarkWake from") {
-                wakes.append(Wake(date: date, dark: true, reason: reasonText(ns)))
-            } else if rest.hasPrefix("Wake ") && ns.contains("Wake from") {
-                wakes.append(Wake(date: date, dark: false, reason: reasonText(ns)))
-                if let start = sleepStart {
-                    hours += date.timeIntervalSince(start.0) / 3600
-                    if let before = start.1, let after = percent, ns.contains("BATT") {
-                        drop += max(0, before - after); measured = true
-                    }
+            let battery = ns.range(of: "using batt", options: .caseInsensitive) != nil
+            if let last, last.battery, battery {
+                hours += max(0, date.timeIntervalSince(last.date)) / 3600
+                if let before = last.percent, let percent {
+                    drop += max(0, before - percent)
+                    measured = true
                 }
-                sleepStart = nil
             }
+            if darkWakes || fullWake { wakes.append(Wake(date: date, dark: darkWakes, reason: reasonText(ns))) }
+            // A dark wake seen without its sleep (the log was cut) still belongs to a sleep.
+            last = fullWake ? nil : (date, percent, battery)
         }
         return (wakes, measured ? drop : nil, hours)
     }
@@ -310,6 +341,8 @@ enum ProcessGlossary {
         let tip: String
     }
 
+    static func isKnown(_ name: String) -> Bool { table[name.lowercased()] != nil }
+
     static func explain(_ name: String) -> Entry? {
         let key = name.lowercased()
         if let exact = table[key] { return exact }
@@ -326,7 +359,7 @@ enum ProcessGlossary {
         "kernel_task": Entry(what: "O núcleo do macOS. Quando o Mac esquenta, ele “segura” a CPU de propósito para resfriar.",
                              tip: "CPU alta aqui costuma ser calor: tire do colo, feche apps pesados, verifique carregador e hubs."),
         "windowserver": Entry(what: "Desenha tudo que aparece na tela.",
-                              tip: "Sobe com monitores externos, muitas janelas e efeitos. Feche janelas e desligue “Reduzir transparência” se pesar."),
+                              tip: "Sobe com monitores externos, muitas janelas e efeitos. Feche janelas e, se pesar, ligue “Reduzir transparência” em Acessibilidade → Tela."),
         "mds_stores": Entry(what: "Indexação do Spotlight (busca do Mac).",
                             tip: "Normal depois de atualizar ou copiar muitos arquivos. Deixe o Mac ligado na tomada para terminar."),
         "mds": Entry(what: "Gerencia o índice do Spotlight.", tip: "Normal em picos; some quando a indexação termina."),
@@ -356,7 +389,7 @@ enum ProcessGlossary {
         "com.docker.virtualization": Entry(what: "A máquina virtual do Docker.", tip: "Ajuste a memória em Docker → Settings → Resources."),
         "virtualization.virtualmachine": Entry(what: "Uma máquina virtual (Docker, UTM, Parallels).", tip: "Reserva a RAM configurada."),
         "node": Entry(what: "Um programa em Node.js (servidor de desenvolvimento, build, ferramenta).", tip: "Veja na tela Rede qual porta ele usa."),
-        "python3": Entry(what: "Um script ou ferramenta em Python.", tip: "Pode ser um modelo de IA local (como o do Doc)."),
+        "python3": Entry(what: "Um script ou ferramenta em Python.", tip: "Pode ser um servidor, uma automação ou um modelo de IA local."),
         "claude": Entry(what: "Claude Code ou o app Claude.", tip: "Normal enquanto está trabalhando."),
     ]
 }
