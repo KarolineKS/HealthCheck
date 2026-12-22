@@ -26,25 +26,32 @@ trap 'exit 143' TERM
 app="$work/HealthCheck.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/HealthCheck.iconset"
 
-# Defaults for distribution are universal and optimized. A local check can reuse the debug build.
+# Apple Silicon only: the Doc's model runs on MLX, which has no Intel version. The default is optimized, for
+# distribution; PULSO_CONFIGURATION=debug reuses the development build for a quick local check.
 config="${PULSO_CONFIGURATION:-release}"
-arches=(arm64 x86_64)
-if [[ "${PULSO_LOCAL_ARM64:-0}" == 1 ]]; then arches=(arm64); fi
-for arch in "${arches[@]}"; do
-  scratch="$root/dist/.swift-build-$arch"
-  if [[ "$config" == debug && "${#arches[@]}" == 1 ]]; then scratch="$root/.build"; fi
-  flags=(--scratch-path "$scratch" --configuration "$config" --arch "$arch" --product Pulso)
-  if [[ "${PULSO_INCREMENTAL_RELEASE:-0}" == 1 ]]; then flags+=(-j 2 -Xswiftc -no-whole-module-optimization); fi
-  swift build "${flags[@]}"
-  bin="$(swift build "${flags[@]}" --show-bin-path)"
-  cp "$bin/Pulso" "$work/Pulso-$arch"
-done
-if [[ "${#arches[@]}" == 1 ]]; then
-  cp "$work/Pulso-arm64" "$app/Contents/MacOS/Pulso"
-else
-  /usr/bin/lipo -create "$work/Pulso-arm64" "$work/Pulso-x86_64" -output "$app/Contents/MacOS/Pulso"
-fi
-/usr/bin/lipo "$app/Contents/MacOS/Pulso" -verify_arch "${arches[@]}"
+scratch="$root/dist/.swift-build-arm64"
+if [[ "$config" == debug ]]; then scratch="$root/.build"; fi
+flags=(--scratch-path "$scratch" --configuration "$config" --arch arm64 --product Pulso)
+if [[ "${PULSO_INCREMENTAL_RELEASE:-0}" == 1 ]]; then flags+=(-j 2 -Xswiftc -no-whole-module-optimization); fi
+swift build "${flags[@]}"
+bin="$(swift build "${flags[@]}" --show-bin-path)"
+cp "$bin/Pulso" "$app/Contents/MacOS/Pulso"
+/usr/bin/strip -S -x "$app/Contents/MacOS/Pulso"
+# The Doc's code for the graphics chip. Without it the Doc can't start.
+gpu="$bin/mlx-swift_Cmlx.bundle"
+[[ -n "$(find "$gpu" -name default.metallib 2>/dev/null)" ]] || {
+  echo 'Faltou o código de GPU do MLX. Instale o componente do Xcode: xcodebuild -downloadComponent MetalToolchain' >&2; exit 1;
+}
+/usr/bin/ditto "$gpu" "$app/Contents/Resources/mlx-swift_Cmlx.bundle"
+# Licences of the open source pieces that go inside the app.
+{
+  printf 'O HealthCheck inclui estes projetos de código aberto.\n'
+  find "$scratch/checkouts" \( -iname 'LICENSE*' -o -iname 'NOTICE*' -o -iname 'ACKNOWLEDGMENTS*' \) -type f | LC_ALL=C sort | while IFS= read -r file; do
+    printf '\n\n===== %s =====\n\n' "${file#"$scratch/checkouts/"}"
+    cat "$file"
+  done
+} > "$app/Contents/Resources/Licencas.txt"
+/usr/bin/lipo "$app/Contents/MacOS/Pulso" -verify_arch arm64
 chmod 755 "$app/Contents/MacOS/Pulso"
 icon="$root/distribution/HealthCheck.png"
 for nominal in 16 32 128 256 512; do
@@ -55,8 +62,6 @@ done
 /usr/bin/iconutil -c icns "$work/HealthCheck.iconset" -o "$app/Contents/Resources/HealthCheck.icns"
 
 cp "$root/distribution/Info.plist" "$app/Contents/Info.plist"
-cp "$root/scripts/tri_general.py" "$app/Contents/Resources/tri_general.py"
-cp "$root/scripts/tri_server.py" "$app/Contents/Resources/tri_server.py"
 plist="$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" "$plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$plist"
@@ -68,13 +73,8 @@ appex="$app/Contents/PlugIns/PulsoWidget.appex"
 mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
 /usr/bin/sips -z 96 96 "$icon" --out "$appex/Contents/Resources/CheckupWidgetIcon.png" >/dev/null
 sdk="$(xcrun --show-sdk-path --sdk macosx)"
-widget_bins=()
-for arch in "${arches[@]}"; do
-  xcrun swiftc -parse-as-library -application-extension -O -target "$arch-apple-macos14.0" -sdk "$sdk" \
-    -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/PulsoWidget.swift" "$root/Sources/Pulso/Shared/WidgetSnapshot.swift" "$root/Sources/Pulso/Shared/CPUTemperatureReader.swift" -o "$work/PulsoWidget-$arch"
-  widget_bins+=("$work/PulsoWidget-$arch")
-done
-/usr/bin/lipo -create "${widget_bins[@]}" -output "$appex/Contents/MacOS/PulsoWidget"
+xcrun swiftc -parse-as-library -application-extension -O -target arm64-apple-macos14.0 -sdk "$sdk" \
+  -framework WidgetKit -framework SwiftUI -framework IOKit "$root/Widget/PulsoWidget.swift" "$root/Sources/Pulso/Shared/WidgetSnapshot.swift" "$root/Sources/Pulso/Shared/CPUTemperatureReader.swift" -o "$appex/Contents/MacOS/PulsoWidget"
 wplist="$appex/Contents/Info.plist"
 cat > "$wplist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

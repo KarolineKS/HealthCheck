@@ -21,6 +21,7 @@ cask "healthcheck" do
   homepage "$homepage"
 
   depends_on macos: :sonoma
+  depends_on arch: :arm64
 
   app "HealthCheck.app"
 end

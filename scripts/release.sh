@@ -26,6 +26,8 @@ trap 'exit 143' TERM
 app="$work/HealthCheck.app"
 dmg="$work/HealthCheck-$version.dmg"
 "$root/scripts/build-app.sh" "$version" "$build" "$app"
+# Inside out: Apple refuses the app if the widget inside it still has the local signature.
+/usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Widget.entitlements" "$app/Contents/PlugIns/PulsoWidget.appex"
 /usr/bin/codesign --force --sign "$DEVELOPER_ID_APPLICATION" --options runtime --timestamp --entitlements "$root/distribution/Release.entitlements" "$app"
 /usr/bin/codesign --verify --strict "$app"
 "$root/scripts/make-dmg.sh" "$app" "$dmg"
