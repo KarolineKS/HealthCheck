@@ -14,6 +14,10 @@ struct ActionButton: View {
     @State private var confirming = false
     @State private var working = false
     @State private var done: String?
+    @State private var failure: String?
+    @State private var failedByPermission = false
+
+    private var context: CheckupStore.Context { .init(system: system, processes: processes, docker: docker, cleanup: cleanup) }
 
     var body: some View {
         Group {
@@ -29,6 +33,13 @@ struct ActionButton: View {
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text(action.confirmation ?? "")
+        }
+        .alert("Não deu certo", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            if failedByPermission { Button("Abrir Ajustes de Automação") { SystemSettings.open(.automation) } }
+            if action == .emptyTrash { Button("Abrir a Lixeira no Finder") { NSWorkspace.shared.open(Scanner.trashURL) } }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
         }
     }
 
@@ -55,10 +66,15 @@ struct ActionButton: View {
         case .reveal(let path):
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         case .emptyTrash:
-            let before = (cleanup.trashSize ?? 0)
-            await cleanup.emptyTrash()
+            let outcome = await cleanup.emptyTrash()
             system.refreshDisk()
-            done = "Lixeira vazia · \(Fmt.disk(before)) liberados"
+            CheckupStore.shared.refreshReadings(context)
+            if outcome.isEmpty {
+                done = outcome.message
+            } else if outcome != .cancelled {
+                failedByPermission = outcome == .denied
+                failure = outcome.message
+            }
         case .scanCleanup:
             selection = .cleanup
             await cleanup.scan()
@@ -66,19 +82,17 @@ struct ActionButton: View {
             await docker.restartDockerDesktop()
             done = "Docker reiniciando"
         case .quitApp(let name):
-            let apps = NSWorkspace.shared.runningApplications.filter {
-                $0.activationPolicy == .regular && ($0.localizedName?.caseInsensitiveCompare(name) == .orderedSame
-                    || name.localizedCaseInsensitiveContains($0.localizedName ?? "\u{0}"))
-            }
+            let apps = AppMatch.running(named: name)
             if apps.isEmpty {
                 done = "\(name) não está aberto como app"
+            } else if apps.filter({ $0.terminate() }).isEmpty {
+                failure = "\(name) não aceitou o pedido para fechar. Feche pelo próprio app."
             } else {
-                apps.forEach { $0.terminate() }
                 done = "Pedi para \(name) fechar"
             }
         case .runCheckup:
             selection = .checkup
-            await CheckupStore.shared.run(.init(system: system, processes: processes, docker: docker, cleanup: cleanup))
+            await CheckupStore.shared.run(context)
         }
     }
 }
@@ -122,7 +136,13 @@ struct CheckupView: View {
                 }
             }
         }
-        .onAppear { store.runIfStale(context, maxAge: 300) }
+        .task {
+            store.runIfStale(context, maxAge: 300)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                store.refreshReadings(context)
+            }
+        }
     }
 
     private var header: some View {
@@ -240,6 +260,7 @@ struct StartupItemsView: View {
     @State private var busy: String?
     @State private var showAll = false
     @State private var pendingOff: StartupItem?
+    @State private var pendingTrash: StartupItem?
     @State private var filter = ""
 
     private var services: [StartupItem] { items.filter { !$0.isOrphan && ($0.runsAtLoad || $0.keepsAlive) } }
@@ -268,7 +289,7 @@ struct StartupItemsView: View {
 
             if !orphans.isEmpty {
                 Card(title: "Sobras de apps removidos", symbol: "exclamationmark.triangle", accent: .cleanup) {
-                    Text("Mandam o Mac iniciar programas que não existem mais. Podem ir para a Lixeira sem risco, e costumam ser a causa do aviso “Itens em segundo plano adicionados”.")
+                    Text("Mandam o Mac iniciar programas que não existem mais. Os que são só teus podem ir para a Lixeira daqui; os demais pedem senha, pelo Finder. Costumam ser a causa do aviso “Itens em segundo plano adicionados”.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     ForEach(orphans) { row($0) }
                 }
@@ -292,6 +313,12 @@ struct StartupItemsView: View {
             Button("Manter ligado", role: .cancel) {}
         } message: {
             Text((pendingOff.flatMap(StartupControl.caution) ?? "") + " Dá para religar aqui quando quiser.")
+        }
+        .confirmationDialog("Mover \(pendingTrash?.label ?? "") para a Lixeira?", isPresented: Binding(get: { pendingTrash != nil }, set: { if !$0 { pendingTrash = nil } })) {
+            Button("Mover para a Lixeira", role: .destructive) { if let item = pendingTrash { trash(item) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("\(pendingTrash?.problem ?? "") Dá para desfazer com “Colocar de volta” na Lixeira.")
         }
     }
 
@@ -420,7 +447,7 @@ struct StartupItemsView: View {
             }
             Spacer()
             if item.canTrash {
-                Button("Mover para a Lixeira") { trash(item) }.controlSize(.small)
+                Button("Mover para a Lixeira…") { pendingTrash = item }.controlSize(.small)
             } else {
                 Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)]) }
                     .controlSize(.small).help("Precisa de senha de administrador para remover; arraste para a Lixeira no Finder.")
@@ -429,9 +456,11 @@ struct StartupItemsView: View {
     }
 
     private func trash(_ item: StartupItem) {
-        _ = Shell.runSync("/bin/launchctl", ["bootout", "gui/\(getuid())/\(item.label)"], timeout: 5)
         do {
             try FileManager.default.trashItem(at: URL(fileURLWithPath: item.path), resultingItemURL: nil)
+            // Only after the file is safely in the Trash: a failed move must not leave the service stopped.
+            let label = item.label
+            Task { _ = await Shell.run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"], timeout: 5) }
             message = "\(item.label) foi para a Lixeira. Para desfazer, use “Colocar de volta” na Lixeira."
             items.removeAll { $0.id == item.id }
         } catch {
@@ -455,7 +484,7 @@ struct StartupItemsView: View {
 // MARK: - Sleep card (Battery screen)
 
 struct SleepCard: View {
-    @State private var report: SleepReport?
+    @State private var report: SleepReport? = CheckupStore.shared.sleep
 
     var body: some View {
         Card(title: "Sono e despertares", symbol: "moon.zzz", accent: Accent(start: Color(hex: 0x6366F1), end: Color(hex: 0x0EA5E9))) {
@@ -464,13 +493,13 @@ struct SleepCard: View {
                     StatTile(title: "Acordou sozinho (24 h)", value: "\(report.darkWakes24h)×", detail: "Despertares rápidos de rede/iCloud",
                              symbol: "moon.stars", accent: .ports, tint: report.darkWakes24h > 60 ? .orange : nil)
                     StatTile(title: "Bateria perdida dormindo", value: report.sleepDrop.map { "\($0)%" } ?? "—",
-                             detail: String(format: "Em %.0f h de sono na bateria", report.sleptHours), symbol: "battery.50percent", accent: .ports)
+                             detail: report.sleptHours > 0 ? "Em \(Fmt.number(report.sleptHours, decimals: report.sleptHours < 2 ? 1 : 0)) h de sono fora da tomada" : "Não dormiu fora da tomada em 24 h", symbol: "battery.50percent", accent: .ports)
                     StatTile(title: "Impedindo o sono agora", value: "\(report.relevantBlockers.count)",
                              detail: report.relevantBlockers.first?.process ?? "Nada fora do normal", symbol: "cup.and.saucer", accent: .ports,
                              tint: report.relevantBlockers.isEmpty ? nil : .orange)
                 }
                 ForEach(report.relevantBlockers) { blocker in
-                    Label("\(blocker.process) (há \(blocker.duration)): \(blocker.explanation)", systemImage: "exclamationmark.circle")
+                    Label("\(blocker.process) (há \(blocker.durationText)): \(blocker.explanation)", systemImage: "exclamationmark.circle")
                         .font(.callout)
                 }
                 if !report.topReasons.isEmpty {

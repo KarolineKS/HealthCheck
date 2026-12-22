@@ -32,7 +32,7 @@ struct SpaceCheckView: View {
     private var disk: DiskSnapshot { system.disk }
     private var checkpoint: SpaceCheckpoint? { try? JSONDecoder().decode(SpaceCheckpoint.self, from: storedCheckpoint) }
     private var diskReadable: Bool { disk.total > 0 && (0...disk.total).contains(disk.free) }
-    private var tight: Bool { diskReadable && (disk.free < 20_000_000_000 || disk.usedPercent >= 95) }
+    private var tight: Bool { AttentionRules.diskLevel(capacity: disk.total, free: disk.free) != .normal }
     private var dockerBytes: Int64? { docker.diskImageSize ?? dockerAllocated }
 
     var body: some View {

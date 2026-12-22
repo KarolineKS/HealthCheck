@@ -85,8 +85,13 @@ struct StatusBanner: View {
                 .fill(LinearGradient(colors: [tone.opacity(0.13), tone.opacity(0.03)], startPoint: .topLeading, endPoint: .bottomTrailing))
         }
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(tone.opacity(0.22)))
-        .onAppear {
-            store.runIfStale(.init(system: system, processes: processes, docker: docker, cleanup: cleanup), maxAge: 600)
+        .task {
+            let context = CheckupStore.Context(system: system, processes: processes, docker: docker, cleanup: cleanup)
+            while !Task.isCancelled {
+                store.runIfStale(context, maxAge: 600)
+                store.refreshReadings(context)
+                try? await Task.sleep(for: .seconds(10))
+            }
         }
     }
 

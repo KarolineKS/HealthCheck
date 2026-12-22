@@ -14,6 +14,7 @@ enum WidgetBridge {
             try? await Task.sleep(for: .seconds(20))
             while !Task.isCancelled {
                 CheckupStore.shared.runIfStale(context, maxAge: 30 * 60)
+                CheckupStore.shared.refreshReadings(context)
                 publish(system: context.system)
                 try? await Task.sleep(for: .seconds(60))
             }
@@ -40,7 +41,7 @@ enum WidgetBridge {
             issues: problems.prefix(3).map { .init(level: $0.level.rawValue, title: $0.title) },
             advice: problems.first.map { shortened($0.detail) },
             chipTemperature: temperature?.hottest,
-            fansIdle: temperature.map { $0.fans.isEmpty ? true : $0.fans.allSatisfy(\.isIdle) })
+            fansIdle: temperature.flatMap { $0.fans.isEmpty ? nil : $0.fans.allSatisfy(\.isIdle) })
     }
 
     /// First sentence, at most ~110 characters, so it fits the widget.
@@ -51,12 +52,13 @@ enum WidgetBridge {
     }
 
     private static func publish(system: SystemMonitor) {
+        guard !AppMode.isReadOnly else { return }
         let snapshot = snapshot(store: CheckupStore.shared, system: system)
         try? snapshot.save(home: NSHomeDirectory())
         var comparable = snapshot
         comparable.date = lastWritten?.date ?? snapshot.date
         comparable.chipTemperature = lastWritten?.chipTemperature
-        let tempChanged = abs((snapshot.chipTemperature ?? 0) - (lastWritten?.chipTemperature ?? 0)) >= 5
+        let tempChanged = abs((snapshot.chipTemperature ?? 0) - (lastWritten?.chipTemperature ?? 0)) >= 15
         if comparable != lastWritten || tempChanged || Date().timeIntervalSince(lastWritten?.date ?? .distantPast) > 15 * 60 {
             lastWritten = snapshot
             WidgetCenter.shared.reloadAllTimelines()

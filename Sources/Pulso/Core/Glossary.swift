@@ -49,7 +49,7 @@ enum Glossary {
               inPractice: "É um truque do sistema, não um problema.", pane: .memory),
         .init(name: "Disco (SSD)", topic: .disk,
               meaning: "Onde ficam guardados teus arquivos, apps e o sistema, mesmo com o Mac desligado.",
-              inPractice: "Deixe pelo menos 10% livre: com pouco espaço o Mac fica lento e não consegue atualizar.", pane: .spaceCheck),
+              inPractice: "Deixe pelo menos 20 GB livres: com pouco espaço o Mac pode ficar lento e não conseguir atualizar.", pane: .spaceCheck),
         .init(name: "Espaço livre e disponível", topic: .disk,
               meaning: "Livre é o que está vazio agora. Disponível soma o que o macOS consegue apagar sozinho quando precisar (caches e cópias locais).",
               inPractice: "Por isso o Finder às vezes mostra mais espaço que o HealthCheck.", pane: .spaceCheck),

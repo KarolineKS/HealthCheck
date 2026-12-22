@@ -153,6 +153,14 @@ final class CheckupStore {
         lastRun = Date()
     }
 
+    /// Re-evaluates the findings with the readings of now, without measuring folders again, so a solved problem
+    /// (trash emptied, app closed) leaves the screen in seconds and a new one shows up.
+    func refreshReadings(_ context: Context) {
+        guard lastRun != nil, !isRunning else { return }
+        let fresh = build(context)
+        if fresh != findings { findings = fresh }
+    }
+
     private func build(_ c: Context) -> [Finding] {
         var list: [Finding] = []
         let system = c.system
@@ -160,25 +168,29 @@ final class CheckupStore {
         // Disk
         let disk = system.disk
         if disk.total > 0 {
-            let freePercent = Double(disk.free) / Double(disk.total) * 100
             let biggest = hogs.prefix(3).map { "\($0.name) (\(Fmt.disk($0.size)))" }.joined(separator: ", ")
-            let level: Finding.Level = freePercent < 5 ? .critical : freePercent < 12 ? .warning : .good
+            let level: Finding.Level = switch AttentionRules.diskLevel(capacity: disk.total, free: disk.free) {
+            case .critical: .critical
+            case .low: .warning
+            case .normal: .good
+            }
             list.append(Finding(
                 id: "disk", level: level, symbol: "internaldrive",
-                title: level == .good ? "Espaço em disco tranquilo" : "Disco quase cheio: \(Fmt.disk(disk.free)) livres",
+                title: level == .good ? "Espaço em disco tranquilo" : level == .critical ? "Disco quase cheio: \(Fmt.disk(disk.free)) livres"
+                    : "Pouco espaço no disco: \(Fmt.disk(disk.free)) livres",
                 detail: level == .good ? "\(Fmt.disk(disk.free)) livres de \(Fmt.disk(disk.total))."
-                    : "Com menos de 10% livre o macOS fica lento, não consegue atualizar e cria swap com dificuldade. Maiores ocupantes: \(biggest).",
+                    : "Com pouco espaço o macOS pode ficar lento e não conseguir atualizar." + (biggest.isEmpty ? "" : " Maiores ocupantes: \(biggest)."),
                 actions: level == .good ? [] : [.openPane("spaceCheck"), .scanCleanup]))
         }
-        if (c.cleanup.trashSize ?? 0) > 1_000_000_000 {
+        if let trash = c.cleanup.trashSize, trash > 1_000_000_000 {
             list.append(Finding(id: "trash", level: .tip, symbol: "trash",
-                                title: "A Lixeira guarda \(Fmt.disk((c.cleanup.trashSize ?? 0)))",
+                                title: "A Lixeira guarda \(Fmt.disk(trash))",
                                 detail: "Arquivos na Lixeira ainda ocupam o disco.", actions: [.emptyTrash]))
         }
         if let docker = hogs.first(where: { $0.path.hasSuffix("com.docker.docker") }), docker.size > 20_000_000_000 {
-            list.append(Finding(id: "docker-disk", level: .warning, symbol: "shippingbox",
+            list.append(Finding(id: "docker-disk", level: .tip, symbol: "shippingbox",
                                 title: "Docker ocupa \(Fmt.disk(docker.size)) do disco",
-                                detail: "O disco virtual do Docker só cresce. A limpeza segura (cache de build, imagens sem uso) costuma devolver bastante.",
+                                detail: "O disco virtual do Docker cresce com o uso. A limpeza segura (cache de build, imagens sem uso) costuma devolver bastante.",
                                 actions: [.openPane("docker")]))
         }
         if case .notResponding = c.docker.status {
@@ -196,18 +208,28 @@ final class CheckupStore {
         // Memory
         let memory = system.memory
         if memory.total > 0 {
-            let heavy = c.processes.processes.filter { $0.isApp && $0.isMine }.sorted { $0.memory > $1.memory }.prefix(3)
-            let names = heavy.map { "\($0.name) (\(Fmt.memory($0.memory)))" }.joined(separator: ", ")
+            let heavy = ProcessStore.heaviestApps(c.processes.processes, limit: 3)
+            let names = heavy.map { "\($0.name) (\(Fmt.memory($0.bytes)))" }.joined(separator: ", ")
             switch memory.pressure {
             case .critical:
                 list.append(Finding(id: "memory", level: .critical, symbol: "memorychip",
                                     title: "Memória no limite",
                                     detail: "O Mac está usando \(Fmt.memory(memory.swapUsed)) de swap (disco no lugar da RAM), e isso deixa tudo lento. Quem mais usa: \(names).",
                                     actions: heavy.first.map { [.quitApp($0.name), .openPane("memory")] } ?? [.openPane("memory")]))
-            case .warning, _ where memory.swapUsed > 3_000_000_000:
+            case .warning:
                 list.append(Finding(id: "memory", level: .warning, symbol: "memorychip",
                                     title: "Memória apertada (\(Fmt.memory(memory.swapUsed)) de swap)",
                                     detail: "Fechar um app pesado alivia. Quem mais usa: \(names).",
+                                    actions: [.openPane("memory")]))
+            case .normal where AttentionRules.swapIsHeavy(used: memory.swapUsed, total: memory.total):
+                list.append(Finding(id: "memory", level: .warning, symbol: "memorychip",
+                                    title: "Falta memória para tudo o que está aberto",
+                                    detail: "\(Fmt.memory(memory.swapUsed)) estão no disco porque não cabem na RAM (swap). O macOS não deu alerta agora, mas trocar de app pode ficar lento. Quem mais usa: \(names).",
+                                    actions: [.openPane("memory")]))
+            case .normal where memory.swapUsed > 3_000_000_000:
+                list.append(Finding(id: "memory", level: .tip, symbol: "memorychip",
+                                    title: "Já faltou memória antes (\(Fmt.memory(memory.swapUsed)) de swap)",
+                                    detail: "Agora a pressão está normal. Se o Mac ficar lento, comece por fechar um destes: \(names).",
                                     actions: [.openPane("memory")]))
             default:
                 list.append(Finding(id: "memory", level: .good, symbol: "memorychip", title: "Memória folgada",
@@ -238,10 +260,9 @@ final class CheckupStore {
                                     detail: blockers.first!.explanation + " Se ele ficar assim de noite, a bateria descarrega com a tampa fechada.",
                                     actions: [.openPane("battery")]))
             }
-            let perNight = sleep.sleepDrop.map { sleep.sleptHours > 0 ? Double($0) / sleep.sleptHours * 8 : Double($0) } ?? 0
-            if sleep.darkWakes24h > 60 && perNight > 5 {
+            if sleep.darkWakes24h > 60, let perNight = sleep.dropPerNight, perNight > 5 {
                 let reason = sleep.topReasons.first.map { " Motivo mais comum: \($0.0)." } ?? ""
-                let drop = sleep.sleepDrop.map { " A bateria caiu \($0)% dormindo." } ?? ""
+                let drop = sleep.sleepDrop.map { " A bateria caiu \($0)% em \(Fmt.number(sleep.sleptHours)) h de sono fora da tomada." } ?? ""
                 list.append(Finding(id: "dark-wakes", level: .tip, symbol: "moon.stars",
                                     title: "O Mac acordou \(sleep.darkWakes24h)× sozinho nas últimas 24 h",
                                     detail: "São despertares rápidos para rede e iCloud.\(reason)\(drop) Desligar “Despertar para acesso à rede” e Power Nap na bateria reduz isso.",
@@ -270,7 +291,7 @@ final class CheckupStore {
         if background.count > 12 {
             list.append(Finding(id: "startup-many", level: .tip, symbol: "list.bullet.indent",
                                 title: "\(background.count) serviços iniciam sozinhos com o Mac",
-                                detail: "Atualizadores (Google, Zoom, Adobe) e ajudantes rodam o tempo todo. Revise os que não usas.",
+                                detail: "Atualizadores (Google, Zoom, Adobe) e ajudantes rodam o tempo todo. Revise os que você não usa.",
                                 actions: [.openPane("startup"), .settings("loginItems")]))
         }
 
