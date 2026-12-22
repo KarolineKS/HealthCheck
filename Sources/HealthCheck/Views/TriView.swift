@@ -1,8 +1,13 @@
 import AppKit
 import SwiftUI
 
-struct TriView: View {
-    private struct Reply {
+/// The conversation lives outside the screen, so it's still there when the person comes back from the screen the Doc
+/// sent them to. Only in memory: closing the app forgets it.
+@Observable @MainActor
+final class DocConversation {
+    static let shared = DocConversation()
+
+    struct Reply {
         var text: String
         var source: String
         var pane: Pane?
@@ -18,12 +23,91 @@ struct TriView: View {
         var verdict: String?
         var removed = 0
     }
-    private struct Entry: Identifiable {
+    struct Entry: Identifiable {
         let id = UUID()
         let question: String
         var reply: Reply
     }
 
+    var entries: [Entry] = []
+    var lastConcreteTopic: TriTopic?
+    /// A suggestion the person went to carry out on another screen.
+    var tracked: DocFollowUp?
+
+    func add(_ question: String, _ reply: Reply) {
+        entries.append(Entry(question: question, reply: reply))
+        if entries.count > 24 { entries.removeFirst(entries.count - 24) }
+    }
+
+    func clear() { entries.removeAll(); tracked = nil }
+
+    // MARK: Following up
+
+    func reading(_ system: SystemMonitor) -> DocFollowUp.Reading {
+        .init(diskFree: system.disk.free, memoryUsed: Int64(clamping: system.memory.used), pressure: system.memory.pressure)
+    }
+
+    /// Runs after an action from an answer: waits for it to take effect, measures and tells the result.
+    func follow(_ step: DocFollowUp, docker: DockerStore) {
+        guard let metric = DocFollowUp.metric(for: step.action) else { return }
+        add("", Reply(text: "", source: "Medindo de novo…", streaming: true))
+        let id = entries.last!.id
+        Task {
+            let report: DocFollowUp.Report
+            switch metric {
+            case .disk:
+                try? await Task.sleep(for: .seconds(3))
+                report = await diskReport(step)
+            case .memory:
+                guard case .quitApp(let name) = step.action else { return }
+                let closed = await wait(seconds: 30) { AppMatch.running(named: name).isEmpty }
+                if closed { try? await Task.sleep(for: .seconds(4)) }
+                let memory = MemoryReader.read()
+                report = step.memoryReport(after: .init(memoryUsed: Int64(clamping: memory.used), pressure: memory.pressure), closed: closed)
+            case .docker:
+                report = DocFollowUp.dockerReport(running: await wait(seconds: 120, every: 5) {
+                    await docker.refresh()
+                    if case .running = docker.status { return true }
+                    return false
+                })
+            }
+            guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+            entries[index].reply = Self.reply(report)
+        }
+    }
+
+    /// Back in the conversation after acting on another screen: tells the result only if something changed.
+    func reportTracked() {
+        guard let step = tracked, DocFollowUp.happensElsewhere(step.action) else { return }
+        guard Date().timeIntervalSince(step.date) < 2 * 3600 else { tracked = nil; return }
+        Task {
+            let now = await DiskReader.readInBackground()
+            guard tracked == step, now.total > 0, abs(now.free - step.before.diskFree) >= DocFollowUp.noise * 3 else { return }
+            tracked = nil
+            add("", Self.reply(await diskReport(step)))
+        }
+    }
+
+    private func diskReport(_ step: DocFollowUp) async -> DocFollowUp.Report {
+        let disk = await DiskReader.readInBackground()
+        return step.diskReport(after: .init(diskFree: disk.free), level: AttentionRules.diskLevel(capacity: disk.total, free: disk.free))
+    }
+
+    private func wait(seconds: Double, every step: Double = 1, until done: () async -> Bool) async -> Bool {
+        let limit = Date().addingTimeInterval(seconds)
+        while Date() < limit {
+            if await done() { return true }
+            try? await Task.sleep(for: .seconds(step))
+        }
+        return false
+    }
+
+    private static func reply(_ report: DocFollowUp.Report) -> Reply {
+        Reply(text: report.text, source: "Medido de novo depois da ação", actions: report.next.map { [$0] } ?? [])
+    }
+}
+
+struct TriView: View {
     @Binding var selection: Pane
     @Environment(SystemMonitor.self) private var system
     @Environment(PortStore.self) private var ports
@@ -35,8 +119,7 @@ struct TriView: View {
     @State private var inbox = TriInbox.shared
     @State private var input = ""
     @State private var pending: String?
-    @State private var entries: [Entry] = []
-    @State private var lastConcreteTopic: TriTopic?
+    @State private var talk = DocConversation.shared
     @FocusState private var inputFocused: Bool
 
     private struct Starter: Hashable { let symbol: String; let title: String; let question: String }
@@ -51,7 +134,7 @@ struct TriView: View {
         Starter(symbol: "questionmark.app", title: "Processo estranho", question: "Que processo é esse usando mais CPU?"),
     ]
 
-    private var isStreaming: Bool { entries.last?.reply.streaming == true || pending != nil }
+    private var isStreaming: Bool { talk.entries.last?.reply.streaming == true || pending != nil }
     private var context: CheckupStore.Context { .init(system: system, processes: processes, docker: docker, cleanup: cleanup) }
 
     var body: some View {
@@ -59,7 +142,7 @@ struct TriView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        if entries.isEmpty && pending == nil {
+                        if talk.entries.isEmpty && pending == nil {
                             hero
                             if !brain.isInstalled { Card { DocInstallCard() } }
                             checkupStrip
@@ -67,9 +150,9 @@ struct TriView: View {
                         } else {
                             compactHeader
                         }
-                        ForEach(entries) { entry in
+                        ForEach(talk.entries) { entry in
                             VStack(alignment: .leading, spacing: 10) {
-                                questionBubble(entry.question)
+                                if !entry.question.isEmpty { questionBubble(entry.question) }
                                 replyCard(entry)
                             }.id(entry.id)
                         }
@@ -85,8 +168,8 @@ struct TriView: View {
                     .padding(.horizontal, 26).padding(.vertical, 22)
                     .frame(maxWidth: 900).frame(maxWidth: .infinity)
                 }
-                .onChange(of: entries.count) { _, _ in scrollDown(proxy) }
-                .onChange(of: entries.last?.reply.text.count ?? 0) { _, _ in proxy.scrollTo("tri-bottom", anchor: .bottom) }
+                .onChange(of: talk.entries.count) { _, _ in scrollDown(proxy) }
+                .onChange(of: talk.entries.last?.reply.text.count ?? 0) { _, _ in proxy.scrollTo("tri-bottom", anchor: .bottom) }
             }
             composer
         }
@@ -95,6 +178,7 @@ struct TriView: View {
             brain.warmUp()
             checkup.runIfStale(context)
             inputFocused = true
+            talk.reportTracked()
             consumeInbox()
         }
         .onChange(of: inbox.pending) { _, _ in consumeInbox() }
@@ -138,7 +222,7 @@ struct TriView: View {
             Text("Doc").font(.title3.weight(.semibold))
             modelStatus
             Spacer()
-            Button { entries.removeAll() } label: { Label("Nova conversa", systemImage: "square.and.pencil") }
+            Button { talk.clear() } label: { Label("Nova conversa", systemImage: "square.and.pencil") }
                 .buttonStyle(.borderless).disabled(isStreaming)
         }
     }
@@ -236,7 +320,7 @@ struct TriView: View {
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(inputFocused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.12)))
-                if entries.last?.reply.streaming == true {
+                if talk.entries.last?.reply.streaming == true {
                     Button { stop() } label: {
                         Image(systemName: "stop.circle.fill").font(.system(size: 26))
                     }
@@ -252,7 +336,7 @@ struct TriView: View {
                     .help("Enviar (Return)")
                 }
             }
-            Text("O Doc só sugere: nada é apagado ou fechado sem tu clicar e confirmar. A conversa não é salva.")
+            Text("O Doc só sugere: nada é apagado ou fechado sem tu clicar e confirmar. Depois de cada ação, ele mede de novo e conta o resultado. A conversa não é salva.")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 12)
@@ -273,7 +357,7 @@ struct TriView: View {
         }
     }
 
-    private func replyCard(_ entry: Entry) -> some View {
+    private func replyCard(_ entry: DocConversation.Entry) -> some View {
         let reply = entry.reply
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
@@ -318,10 +402,10 @@ struct TriView: View {
             if !reply.streaming && (reply.pane != nil || !reply.actions.isEmpty) {
                 FlowRow(spacing: 6) {
                     ForEach(Array(reply.actions.enumerated()), id: \.offset) { index, action in
-                        ActionButton(action: action, selection: $selection, prominent: index == 0)
+                        actionButton(action, prominent: index == 0)
                     }
                     if let pane = reply.pane, !reply.actions.contains(.openPane(pane.rawValue)) {
-                        ActionButton(action: .openPane(pane.rawValue), selection: $selection, prominent: reply.actions.isEmpty)
+                        actionButton(.openPane(pane.rawValue), prominent: reply.actions.isEmpty)
                     }
                 }
             }
@@ -334,7 +418,7 @@ struct TriView: View {
                     Label("O que eu li do teu Mac para responder", systemImage: "eye").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if !reply.streaming && !reply.suggestions.isEmpty && entry.id == entries.last?.id {
+            if !reply.streaming && !reply.suggestions.isEmpty && entry.id == talk.entries.last?.id {
                 FlowRow(spacing: 6) {
                     ForEach(reply.suggestions, id: \.self) { suggestion in
                         Button { submit(suggestion) } label: {
@@ -351,6 +435,20 @@ struct TriView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.primary.opacity(0.035)))
         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
+    }
+
+    /// A button that remembers how the Mac was before, so the Doc can say what the action changed.
+    private func actionButton(_ action: TriAction, prominent: Bool) -> some View {
+        ActionButton(action: action, selection: $selection, prominent: prominent,
+                     onStart: {
+                         guard DocFollowUp.metric(for: action) != nil else { return }
+                         talk.tracked = DocFollowUp(action: action, before: talk.reading(system), date: Date())
+                     },
+                     onDone: {
+                         guard let step = talk.tracked, step.action == action, !DocFollowUp.happensElsewhere(action) else { return }
+                         talk.tracked = nil
+                         talk.follow(step, docker: docker)
+                     })
     }
 
     private func rendered(_ raw: String) -> AttributedString {
@@ -381,34 +479,34 @@ struct TriView: View {
     }
 
     private func stop() {
-        guard let index = entries.indices.last, let id = entries[index].reply.requestID else { return }
+        guard let index = talk.entries.indices.last, let id = talk.entries[index].reply.requestID else { return }
         brain.cancel(id)
-        entries[index].reply.stopped = true
+        talk.entries[index].reply.stopped = true
     }
 
     /// The smart path: real readings + the local model, streamed into the reply card.
     private func askModel(_ question: String) {
-        let history = entries.suffix(3).map { ($0.question, $0.reply.text) }
-        entries.append(Entry(question: question, reply: Reply(text: "", source: "Leituras do HealthCheck + IA local", streaming: true)))
-        if entries.count > 24 { entries.removeFirst(entries.count - 24) }
-        let id = entries.last!.id
+        let history = talk.entries.filter { !$0.question.isEmpty }.suffix(3).map { ($0.question, $0.reply.text) }
+        talk.entries.append(DocConversation.Entry(question: question, reply: DocConversation.Reply(text: "", source: "Leituras do HealthCheck + IA local", streaming: true)))
+        if talk.entries.count > 24 { talk.entries.removeFirst(talk.entries.count - 24) }
+        let id = talk.entries.last!.id
         Task {
             let facts = await TriFacts.collect(question: question, system: system, processes: processes,
                                                ports: ports, docker: docker, cleanup: cleanup)
-            if let index = entries.firstIndex(where: { $0.id == id }) { 
-                entries[index].reply.facts = TriFacts.lines(facts)
-                if !DocPrompt.isGreeting(question), !DocPrompt.isDefinition(question) { entries[index].reply.verdict = DocTopic.verdict(facts, question: question) }
+            if let index = talk.entries.firstIndex(where: { $0.id == id }) { 
+                talk.entries[index].reply.facts = TriFacts.lines(facts)
+                if !DocPrompt.isGreeting(question), !DocPrompt.isDefinition(question) { talk.entries[index].reply.verdict = DocTopic.verdict(facts, question: question) }
             }
             let requestID = await brain.ask(question, facts: facts, history: history) { event in
-                guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+                guard let index = talk.entries.firstIndex(where: { $0.id == id }) else { return }
                 switch event {
                 case .delta(let text):
-                    entries[index].reply.text += text
+                    talk.entries[index].reply.text += text
                 case .done(let answer) where answer.isEmpty:
-                    entries.remove(at: index)
+                    talk.entries.remove(at: index)
                     answerWithRules(question)
                 case .done(let answer):
-                    var reply = entries[index].reply
+                    var reply = talk.entries[index].reply
                     reply.text = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
                     reply.pane = answer.pane.flatMap(Pane.init(rawValue:))
                     var seen = Set<TriAction>()
@@ -421,13 +519,13 @@ struct TriView: View {
                     reply.removed = answer.removed
                     reply.streaming = false
                     reply.seconds = Date().timeIntervalSince(reply.started)
-                    entries[index].reply = reply
+                    talk.entries[index].reply = reply
                 }
             }
-            if let requestID, let index = entries.firstIndex(where: { $0.id == id }) {
-                entries[index].reply.requestID = requestID
+            if let requestID, let index = talk.entries.firstIndex(where: { $0.id == id }) {
+                talk.entries[index].reply.requestID = requestID
             } else if requestID == nil {
-                entries.removeAll { $0.id == id }
+                talk.entries.removeAll { $0.id == id }
                 answerWithRules(question)
             }
         }
@@ -435,11 +533,11 @@ struct TriView: View {
 
     /// Fallback when the model can't run: fixed answers built from the readings.
     private func answerWithRules(_ question: String) {
-        let topic = TriTopic.classify(question, previous: lastConcreteTopic)
-        if topic != .unsupported && topic != .general { lastConcreteTopic = topic }
+        let topic = TriTopic.classify(question, previous: talk.lastConcreteTopic)
+        if topic != .unsupported && topic != .general { talk.lastConcreteTopic = topic }
         switch topic {
         case .general:
-            add(question, Reply(text: DocGuide.answer(question), source: "Guia do macOS"))
+            add(question, DocConversation.Reply(text: DocGuide.answer(question), source: "Guia do macOS"))
         case .prints:
             pending = question
             Task {
@@ -459,7 +557,7 @@ struct TriView: View {
                     }.joined(separator: "\n")
                     text = "Encontrei estes arquivos recentes em \(scope), do mais novo ao mais antigo:\n\n\(matching)"
                 }
-                add(question, Reply(text: text, source: "Nomes de arquivos · últimas 24 h"))
+                add(question, DocConversation.Reply(text: text, source: "Nomes de arquivos · últimas 24 h"))
             }
         case .windows:
             let pids = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.map(\.processIdentifier))
@@ -468,24 +566,21 @@ struct TriView: View {
                 let values = await Task.detached(priority: .utility) { WindowInventory.scan(appPIDs: pids) }.value
                 pending = nil
                 let text = values.map { "\($0.values.reduce(0, +)) janela(s) comum(ns) em \($0.count) app(s) nos espaços ativos. Não inclui as minimizadas, ocultas ou de outros espaços; não atribuo memória a uma janela individual." } ?? "O macOS não retornou a lista de janelas nesta consulta."
-                add(question, Reply(text: text, source: "Leitura local · macOS", pane: .windows))
+                add(question, DocConversation.Reply(text: text, source: "Leitura local · macOS", pane: .windows))
             }
         default:
             add(question, grounded(topic))
         }
     }
 
-    private func add(_ question: String, _ reply: Reply) {
-        entries.append(Entry(question: question, reply: reply))
-        if entries.count > 24 { entries.removeFirst(entries.count - 24) }
-    }
+    private func add(_ question: String, _ reply: DocConversation.Reply) { talk.add(question, reply) }
 
-    private func grounded(_ topic: TriTopic) -> Reply {
+    private func grounded(_ topic: TriTopic) -> DocConversation.Reply {
         let evidence = "Leituras locais do HealthCheck"
         switch topic {
         case .battery:
             guard let reading = system.battery else {
-                return Reply(text: "Não encontrei uma leitura válida da bateria neste momento.", source: evidence, pane: .battery)
+                return DocConversation.Reply(text: "Não encontrei uma leitura válida da bateria neste momento.", source: evidence, pane: .battery)
             }
             var lines = ["Fonte: \(reading.source.label)."]
             if let charge = reading.charge { lines.append("Carga atual: \(Fmt.percent(charge)). Isso não é saúde da bateria.") }
@@ -499,7 +594,7 @@ struct TriView: View {
                 lines.append("Descarga estimada do Mac inteiro: \(watts.formatted(.number.precision(.fractionLength(1)))) W. Não é o consumo de um app específico.")
             }
             lines.append("Pra comparar apps, vê Bateria → Energia de CPU por app. Essa estimativa não inclui tela, GPU nem todos os processos auxiliares.")
-            return Reply(text: lines.joined(separator: "\n"), source: evidence, pane: .battery)
+            return DocConversation.Reply(text: lines.joined(separator: "\n"), source: evidence, pane: .battery)
         case .temperature:
             var lines = ["Pressão térmica do macOS: \(system.thermal.label)."]
             if let reading = system.cpuTemperature,
@@ -508,10 +603,10 @@ struct TriView: View {
                 if let e = reading.efficiency { lines.append("Eficiência: \(e.maximum.formatted(.number.precision(.fractionLength(1)))) °C no mais quente dos \(e.count) sensores lidos.") }
                 lines.append("São sensores da CPU, não a temperatura do Mac inteiro.")
             } else { lines.append("Não há uma temperatura em °C confirmada nesta leitura.") }
-            return Reply(text: lines.joined(separator: "\n"), source: evidence, pane: .temperature)
+            return DocConversation.Reply(text: lines.joined(separator: "\n"), source: evidence, pane: .temperature)
         case .memory:
             guard system.memory.used > 0 else {
-                return Reply(text: "Não tenho uma leitura de memória válida agora.", source: evidence, pane: .memory)
+                return DocConversation.Reply(text: "Não tenho uma leitura de memória válida agora.", source: evidence, pane: .memory)
             }
             var text = "O macOS indica pressão de memória \(system.memory.pressure.label.lowercased()), com \(Fmt.memory(system.memory.used)) em uso e \(Fmt.memory(system.memory.swapUsed)) de swap."
             let largest = processes.processes.filter { $0.isApp && $0.isMine && $0.memory > 0 }.max { $0.memory < $1.memory }
@@ -519,20 +614,20 @@ struct TriView: View {
                 text += "\nDos processos principais dos teus apps que consegui medir, \(largest.name) aparece com mais memória: \(Fmt.memory(largest.memory)). Não inclui todos os auxiliares."
             }
             text += "\nRAM ocupada por si só não prova lentidão."
-            return Reply(text: text, source: evidence, pane: .memory)
+            return DocConversation.Reply(text: text, source: evidence, pane: .memory)
         case .downloads:
-            return Reply(text: "No Finder, abre Downloads pela barra lateral. ⌘4 ativa a Galeria pra reconhecer pela miniatura; as setas mudam de arquivo. Na lista, a ordenação por Data de Adição ajuda a achar o último. Se o arquivo não estiver ali, vê o histórico de downloads do navegador: cada app pode usar outro destino.", source: "Orientação do HealthCheck")
+            return DocConversation.Reply(text: "No Finder, abre Downloads pela barra lateral. ⌘4 ativa a Galeria pra reconhecer pela miniatura; as setas mudam de arquivo. Na lista, a ordenação por Data de Adição ajuda a achar o último. Se o arquivo não estiver ali, vê o histórico de downloads do navegador: cada app pode usar outro destino.", source: "Orientação do HealthCheck")
         case .changes:
             guard let change = SpaceHistory.shared.change(.day) else {
-                return Reply(text: "Ainda não tenho duas medições para comparar. Eu meço as pastas a cada hora com o HealthCheck aberto; daqui a umas 2 horas já consigo dizer o que cresceu.", source: evidence, pane: .spaceCheck)
+                return DocConversation.Reply(text: "Ainda não tenho duas medições para comparar. Eu meço as pastas a cada hora com o HealthCheck aberto; daqui a umas 2 horas já consigo dizer o que cresceu.", source: evidence, pane: .spaceCheck)
             }
             let lines = change.lines
-            return Reply(text: "**\(lines[0]).**\n\n" + lines.dropFirst().map { "• \($0)" }.joined(separator: "\n"), source: evidence, pane: .spaceCheck)
+            return DocConversation.Reply(text: "**\(lines[0]).**\n\n" + lines.dropFirst().map { "• \($0)" }.joined(separator: "\n"), source: evidence, pane: .spaceCheck)
         case .storageAdvice:
             let disk = system.disk
             let measured = disk.total > 0 && (0...disk.total).contains(disk.free)
             let start = measured ? "O volume que o HealthCheck mediu tem \(Fmt.disk(disk.free)) livres de \(Fmt.disk(disk.total))." : "Ainda não tenho uma leitura válida do espaço livre."
-            return Reply(text: """
+            return DocConversation.Reply(text: """
                 \(start)
 
                 1. No HealthCheck, abre Raio-X de espaço → Medir pastas pra ver quais pastas locais estão maiores.
@@ -543,25 +638,25 @@ struct TriView: View {
                 """, source: measured ? evidence : "Orientação do HealthCheck", pane: .spaceCheck)
         case .disk:
             guard system.disk.total > 0 else {
-                return Reply(text: "Não tenho uma leitura de espaço válida agora.", source: evidence, pane: .spaceCheck)
+                return DocConversation.Reply(text: "Não tenho uma leitura de espaço válida agora.", source: evidence, pane: .spaceCheck)
             }
-            return Reply(text: "\(Fmt.disk(system.disk.free)) livres de \(Fmt.disk(system.disk.total)) no volume medido. O HealthCheck não remove arquivos por conta própria.", source: evidence, pane: .spaceCheck)
+            return DocConversation.Reply(text: "\(Fmt.disk(system.disk.free)) livres de \(Fmt.disk(system.disk.total)) no volume medido. O HealthCheck não remove arquivos por conta própria.", source: evidence, pane: .spaceCheck)
         case .network:
             guard let updated = ports.lastUpdate, Date().timeIntervalSince(updated) < 30 else {
-                return Reply(text: "A leitura de portas ainda não está disponível ou não é recente. Confere e atualiza na tela Rede.", source: "Sem leitura recente", pane: .ports)
+                return DocConversation.Reply(text: "A leitura de portas ainda não está disponível ou não é recente. Confere e atualiza na tela Rede.", source: "Sem leitura recente", pane: .ports)
             }
-            return Reply(text: "O HealthCheck detectou \(ports.listening.count) registro(s) de escuta e \(ports.connections.count) conexão(ões) TCP estabelecida(s) no escopo lido. Isso não significa que a porta está acessível pela internet.", source: evidence, pane: .ports)
+            return DocConversation.Reply(text: "O HealthCheck detectou \(ports.listening.count) registro(s) de escuta e \(ports.connections.count) conexão(ões) TCP estabelecida(s) no escopo lido. Isso não significa que a porta está acessível pela internet.", source: evidence, pane: .ports)
         case .performance:
             guard system.cpuHistory.count > 1 else {
-                return Reply(text: "Ainda não há amostras suficientes para investigar lentidão.", source: evidence, pane: .processes)
+                return DocConversation.Reply(text: "Ainda não há amostras suficientes para investigar lentidão.", source: evidence, pane: .processes)
             }
-            return Reply(text: "CPU total em \(Fmt.percent(system.cpu.total)) e pressão de memória \(system.memory.pressure.label.lowercased()). Uma leitura isolada não diz por que o Mac está lento; na tela Processos dá pra ver se a atividade se sustenta.", source: evidence, pane: .processes)
+            return DocConversation.Reply(text: "CPU total em \(Fmt.percent(system.cpu.total)) e pressão de memória \(system.memory.pressure.label.lowercased()). Uma leitura isolada não diz por que o Mac está lento; na tela Processos dá pra ver se a atividade se sustenta.", source: evidence, pane: .processes)
         case .docker:
-            return Reply(text: "A tela Docker separa os resultados confirmados pelo motor dos dados indisponíveis. No HealthCheck, abre Docker; não recomendo limpar volumes com base numa suposição.", source: "Orientação do HealthCheck", pane: .docker)
+            return DocConversation.Reply(text: "A tela Docker separa os resultados confirmados pelo motor dos dados indisponíveis. No HealthCheck, abre Docker; não recomendo limpar volumes com base numa suposição.", source: "Orientação do HealthCheck", pane: .docker)
         case .overview:
-            return Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Doc")
+            return DocConversation.Reply(text: "Posso consultar saúde e carga da bateria, temperatura dos sensores, memória, espaço livre, portas ou janelas. Escolhe uma dessas coisas e eu te mostro a leitura e o que ela permite concluir.", source: "Doc")
         default:
-            return Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Doc")
+            return DocConversation.Reply(text: "Não consigo confirmar isso nem executar ações. Tenta uma pergunta sobre o macOS ou pede uma leitura como “Qual é a temperatura do meu Mac?”.", source: "Limite do Doc")
         }
     }
 }

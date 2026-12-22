@@ -7,6 +7,10 @@ struct ActionButton: View {
     let action: TriAction
     @Binding var selection: Pane
     var prominent = false
+    /// Called once the person confirmed, right before running.
+    var onStart: () -> Void = {}
+    /// Called only when the action really happened.
+    var onDone: () -> Void = {}
     @Environment(ProcessStore.self) private var processes
     @Environment(DockerStore.self) private var docker
     @Environment(CleanupStore.self) private var cleanup
@@ -58,6 +62,7 @@ struct ActionButton: View {
     private func run() async {
         working = true
         defer { working = false }
+        onStart()
         switch action {
         case .openPane(let raw):
             if let pane = Pane(rawValue: raw) { selection = pane }
@@ -71,6 +76,7 @@ struct ActionButton: View {
             CheckupStore.shared.refreshReadings(context)
             if outcome.isEmpty {
                 done = outcome.message
+                onDone()
             } else if outcome != .cancelled {
                 failedByPermission = outcome == .denied
                 failure = outcome.message
@@ -81,6 +87,7 @@ struct ActionButton: View {
         case .restartDocker:
             await docker.restartDockerDesktop()
             done = "Docker reiniciando"
+            onDone()
         case .quitApp(let name):
             let apps = AppMatch.running(named: name)
             if apps.isEmpty {
@@ -89,6 +96,7 @@ struct ActionButton: View {
                 failure = "\(name) não aceitou o pedido para fechar. Feche pelo próprio app."
             } else {
                 done = "Pedi para \(name) fechar"
+                onDone()
             }
         case .runCheckup:
             selection = .checkup
