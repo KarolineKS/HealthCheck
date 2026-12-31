@@ -34,3 +34,29 @@ jobs:
         run: swift test --skip-build
       - name: Conferir os scripts
         run: for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Montar o app
+        run: |
+          HEALTHCHECK_CONFIGURATION=debug scripts/build-app.sh 0.0.1 1 "$RUNNER_TEMP/HealthCheck.app"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/app.tgz" HealthCheck.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 1
+
+  abrir-no-macos-15:
+    name: Abrir no macOS 15
+    needs: testes
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+      - name: Abrir o app e fazer uma pergunta por MCP
+        run: |
+          tar -xzf app.tgz
+          codesign --verify --strict --deep HealthCheck.app
+          pedido='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          { echo "$pedido"; sleep 5; } | HealthCheck.app/Contents/MacOS/HealthCheck --mcp | tee resposta.json
+          grep -q '"result"' resposta.json
