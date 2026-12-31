@@ -41,7 +41,6 @@ mounted="$(/usr/bin/hdiutil attach "$work/rw.dmg" -readwrite -noverify -noautoop
 [[ -d "$mounted" ]] || { echo 'Não consegui montar a imagem temporária.' >&2; exit 1; }
 volume_name="$(basename "$mounted")"
 [[ -f "$mounted/.VolumeIcon.icns" && -x /usr/bin/SetFile ]] && /usr/bin/SetFile -a C "$mounted" || true
-[[ -x /usr/bin/SetFile ]] && /usr/bin/SetFile -a E "$mounted/HealthCheck.app" || true
 
 # Window layout. Needs Finder automation permission; without it the DMG still works, just without the layout.
 if ! /usr/bin/osascript - "$volume_name" <<'APPLESCRIPT'
@@ -71,6 +70,8 @@ APPLESCRIPT
 then
   echo 'Aviso: o Finder não deixou arrumar a janela (permissão de Automação). O DMG funciona, só sem o fundo.' >&2
 fi
+# Anything written on the app after signing (even a Finder flag) makes macOS refuse it on other Macs.
+/usr/bin/codesign --verify --strict --deep "$mounted/HealthCheck.app"
 sync
 /usr/bin/hdiutil detach "$mounted" -quiet
 mounted=''
