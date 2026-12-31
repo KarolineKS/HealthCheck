@@ -24,10 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Instalar o componente Metal (código de GPU do Doc)
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      - uses: actions/cache@v6
-        with:
-          path: .build
-          key: swift-${{ runner.os }}-xcode27.3-${{ hashFiles('Package.resolved') }}
+      # Sem cache da pasta .build: ela guarda o caminho do Metal, que muda em cada máquina.
       - name: Compilar
         run: swift build --build-tests
       - name: Testar
