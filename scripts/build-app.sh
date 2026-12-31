@@ -32,6 +32,10 @@ config="${HEALTHCHECK_CONFIGURATION:-release}"
 scratch="$root/dist/.swift-build-arm64"
 if [[ "$config" == debug ]]; then scratch="$root/.build"; fi
 flags=(--scratch-path "$scratch" --configuration "$config" --arch arm64 --product HealthCheck)
+# Keeps the folders of whoever builds out of the app that goes to other people.
+if [[ "$config" != debug ]]; then
+  flags+=(-Xcc "-ffile-prefix-map=$root=." -Xcxx "-ffile-prefix-map=$root=." -Xswiftc -file-prefix-map -Xswiftc "$root=.")
+fi
 if [[ "${HEALTHCHECK_INCREMENTAL_RELEASE:-0}" == 1 ]]; then flags+=(-j 2 -Xswiftc -no-whole-module-optimization); fi
 swift build "${flags[@]}"
 bin="$(swift build "${flags[@]}" --show-bin-path)"
@@ -48,6 +52,23 @@ sparkle="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
 /usr/bin/ditto "$bin/Sparkle.framework" "$sparkle"
 rm -rf "$sparkle"/{XPCServices,Headers,PrivateHeaders,Modules} "$sparkle"/Versions/B/{XPCServices,Headers,PrivateHeaders,Modules}
+# Swift's compatibility library: macOS 14 and 15 don't have it, and without it the app doesn't open there.
+toolchain="$(dirname "$(dirname "$(xcrun --find swiftc)")")"
+main="$app/Contents/MacOS/HealthCheck"
+/usr/bin/otool -L "$main" | /usr/bin/awk '$1 ~ /^@rpath\/libswift.*\.dylib$/ {print substr($1, 8)}' | while IFS= read -r library; do
+  source="$(find "$toolchain/lib" -path "*/macosx/$library" -type f | LC_ALL=C sort | tail -1)"
+  [[ -n "$source" ]] || { echo "Não achei $library no Xcode." >&2; exit 1; }
+  cp "$source" "$app/Contents/Frameworks/$library"
+  chmod 755 "$app/Contents/Frameworks/$library"
+done
+# Search paths of this Mac's Xcode would hide a missing library here and break the app on other Macs.
+rpaths() { /usr/bin/otool -l "$main" | /usr/bin/awk '/LC_RPATH/ {found = 1} found && $1 == "path" {print $2; found = 0}'; }
+rpaths | while IFS= read -r path; do
+  case "$path" in /usr/lib/swift|@*) ;; *) /usr/bin/install_name_tool -delete_rpath "$path" "$main" ;; esac
+done
+/usr/bin/otool -L "$main" | /usr/bin/awk '$1 ~ /^@rpath\// {print substr($1, 8)}' | while IFS= read -r library; do
+  [[ -e "$app/Contents/Frameworks/$library" ]] || { echo "O app precisa de $library e ela não foi incluída." >&2; exit 1; }
+done
 # Licences of the open source pieces that go inside the app.
 {
   printf 'O HealthCheck inclui estes projetos de código aberto.\n'
