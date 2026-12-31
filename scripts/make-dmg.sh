@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the installer: a window with the HealthCheck icon, an arrow and the Applications folder.
+# Builds the installer: a window with the HealthCheck icon, its pulse as an arrow and the Aplicativos folder.
 # Uso: scripts/make-dmg.sh [caminho/HealthCheck.app] [saída.dmg]
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,8 +30,11 @@ trap 'exit 143' TERM
 volume_name="HealthCheck"
 mkdir -p "$work/volume/.background"
 /usr/bin/ditto "$app" "$work/volume/HealthCheck.app"
-ln -s /Applications "$work/volume/Applications"
-/usr/bin/swift "$root/scripts/DrawDMGBackground.swift" "$work/volume/.background/fundo.png"
+ln -s /Applications "$work/volume/Aplicativos"
+background=("$work/volume/.background/fundo.png")
+# Without a Developer ID, macOS blocks the first launch: the window explains the way out.
+if ! /usr/bin/codesign -dvv "$app" 2>&1 | grep -q '^Authority=Developer ID Application'; then background+=(--primeira-abertura); fi
+/usr/bin/swift "$root/scripts/DrawDMGBackground.swift" "${background[@]}"
 icns="$(find "$app/Contents/Resources" -maxdepth 1 -name '*.icns' | head -1)"
 [[ -n "$icns" ]] && cp "$icns" "$work/volume/.VolumeIcon.icns"
 
@@ -52,14 +55,15 @@ on run argv
       set current view of container window to icon view
       set toolbar visible of container window to false
       set statusbar visible of container window to false
-      set the bounds of container window to {160, 100, 960, 628}
+      set pathbar visible of container window to false
+      set the bounds of container window to {160, 100, 920, 588}
       set viewOptions to the icon view options of container window
       set arrangement of viewOptions to not arranged
-      set icon size of viewOptions to 160
-      set text size of viewOptions to 14
+      set icon size of viewOptions to 144
+      set text size of viewOptions to 13
       set background picture of viewOptions to file ".background:fundo.png"
-      set position of item "HealthCheck.app" of container window to {210, 245}
-      set position of item "Applications" of container window to {590, 245}
+      set position of item "HealthCheck.app" of container window to {200, 222}
+      set position of item "Aplicativos" of container window to {560, 222}
       update without registering applications
       delay 1
       close
